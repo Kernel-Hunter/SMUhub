@@ -5,7 +5,7 @@ import { Crown, ShieldCheck, Trophy } from 'lucide-react'
 import { api } from '@/api/client'
 import { RULES } from '@/api/rules'
 import Banner from '@/components/Banner'
-import { Avatar, CountUp, ErrorBox, Skeleton } from '@/components/ui'
+import { Avatar, AlumniBadge, CountUp, ErrorBox, Skeleton } from '@/components/ui'
 import { cn } from '@/lib/utils'
 
 const MEDAL = [
@@ -37,7 +37,7 @@ export default function Leaderboard() {
                   <Link to={`/u/${r.user.id}`} key={r.user.id} className="group flex flex-col items-center text-center">
                     {r.rank === 1 && <Crown size={20} className="mb-1 text-accent" aria-hidden />}
                     <span className="rounded-full p-0.5" style={{ background: m.ring }}><span className="block rounded-full bg-surface p-0.5"><Avatar user={r.user} size={r.rank === 1 ? 64 : 50} /></span></span>
-                    <span className="mt-2 w-full truncate text-sm font-semibold">{r.user.name}</span>
+                    <span className="mt-2 w-full truncate text-sm font-semibold">{r.user.name}<AlumniBadge user={r.user} /></span>
                     <span className="text-xs text-muted">{r.user.major}</span>
                     <div className={cn(m.bar, m.h, 'mt-3 grid w-full place-items-center rounded-t-md border border-b-0')}>
                       <span><span className="num display block text-[28px] leading-8 text-heading">{r.xp}</span><span className="text-xs font-medium text-muted">{m.label} · XP</span></span>
@@ -48,7 +48,7 @@ export default function Leaderboard() {
                 {data?.slice(3).map((r) => (
                   <li key={r.user.id} className={cn('flex items-center gap-3 px-4 py-3', r.isMe && 'bg-accent-soft')}>
                     <span className="num grid size-7 place-items-center rounded-full bg-hover text-xs font-semibold text-muted">{r.rank}</span><Avatar user={r.user} size={34} />
-                    <Link to={`/u/${r.user.id}`} className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{r.user.name}{r.isMe && ' (you)'}</span><span className="text-xs text-muted">{r.user.major} · {r.uploads} {r.uploads === 1 ? 'upload' : 'uploads'}</span></Link>
+                   <Link to={`/u/${r.user.id}`} className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{r.user.name}<AlumniBadge user={r.user} />{r.isMe && ' (you)'}</span><span className="text-xs text-muted">{r.user.major} · {r.uploads} {r.uploads === 1 ? 'upload' : 'uploads'}</span></Link>
                     <span className="hidden w-28 sm:block"><span className="block h-1.5 overflow-hidden rounded-full bg-hover"><span className="bar-x block h-full rounded-full bg-accent-fill" style={{ width: `${Math.max(6, (r.xp / (data[0]?.xp || 1)) * 100)}%` }} /></span></span>
                     <span className="num w-12 text-right text-sm font-semibold">{r.xp}</span>
                   </li>

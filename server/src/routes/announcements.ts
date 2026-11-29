@@ -70,7 +70,7 @@ export function announcementsRouter() {
       throw new HttpError(400, 'invalid_input', INPUT_ERRORS[field] ?? 'Add a title and a message.')
     }
     const { expiresAt, pinned, ...rest } = parsed.data
-    if (pinned && user.role !== 'admin') throw new HttpError(403, 'forbidden', 'Only admins can pin announcements.')
+    if (pinned && user.role !== 'admin' && user.role !== 'alumni') throw new HttpError(403, 'forbidden', 'Only admins and alumni can pin announcements.')
     const now = Date.now()
     if (expiresAt != null && expiresAt <= now) throw new HttpError(400, 'bad_date', 'Pick an end date in the future.')
     if (expiresAt != null && expiresAt > now + 365 * DAY) throw new HttpError(400, 'bad_date', 'Pick an end date within the next 12 months.')

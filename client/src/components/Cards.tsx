@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { BadgeCheck, ChevronRight, Download, MessageSquare, ThumbsUp } from 'lucide-react'
 import type { Resource, Thread } from '@/api/types'
-import { Avatar } from './ui'
+import { Avatar, AlumniBadge } from './ui'
 import { KIND_LABEL, VOICE_LABEL, VOICE_TONE, timeAgo, cn } from '@/lib/utils'
 
 
@@ -42,7 +42,7 @@ export function ThreadCard({ t }: { t: Thread }) {
           {t.courseCode && <span className="chip num">{t.courseCode}</span>}
           {t.category && <span className={cn('chip', VOICE_TONE[t.category])}>{VOICE_LABEL[t.category]}</span>}
           {t.solved && <span className="chip bg-success-soft text-success">Solved</span>}
-          <span className="flex items-center gap-2"><Avatar user={t.author} size={16} />{t.author ? t.author.name : 'Anonymous'}</span>
+          <span className="flex items-center gap-2"><Avatar user={t.author} size={16} />{t.author ? <>{t.author.name}<AlumniBadge user={t.author} /></> : 'Anonymous'}</span>
           <span className="flex items-center gap-1" title="Replies"><MessageSquare size={14} aria-hidden /><span className="sr-only">Replies:</span>{t.replyCount}</span>
           <span className="text-faint">{timeAgo(t.createdAt)}</span>
         </span>
