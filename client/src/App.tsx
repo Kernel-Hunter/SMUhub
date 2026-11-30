@@ -1,12 +1,13 @@
-import { lazy, Suspense } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import Shell from '@/components/Shell'
 import Login from '@/pages/Login'
 import Signup from '@/pages/Signup'
 import Verify from '@/pages/Verify'
 import Forgot from '@/pages/Forgot'
-import { Skeleton } from '@/components/ui'
+import { Empty, Skeleton } from '@/components/ui'
+import { blockedFor } from '@/lib/utils'
 
 const Home = lazy(() => import('@/pages/Home'))
 const Resources = lazy(() => import('@/pages/Resources'))
@@ -66,12 +67,12 @@ export default function App() {
           <Route path="/qa/new" element={<Compose kind="question" />} />
           <Route path="/qa/:id" element={<ThreadDetail kind="question" />} />
           <Route path="/voice" element={<Threads kind="voice" />} />
-          <Route path="/voice/new" element={<Compose kind="voice" />} />
+          <Route path="/voice/new" element={<StudentsOnly path="/voice/new"><Compose kind="voice" /></StudentsOnly>} />
           <Route path="/voice/:id" element={<ThreadDetail kind="voice" />} />
           <Route path="/courses" element={<Courses />} />
           <Route path="/courses/:code" element={<Course />} />
           <Route path="/events" element={<Events />} />
-          <Route path="/rentals" element={<Rentals />} />
+          <Route path="/rentals" element={<StudentsOnly path="/rentals"><Rentals /></StudentsOnly>} />
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/u/:id" element={<Profile />} />
           <Route path="/settings" element={<Settings />} />
@@ -80,4 +81,14 @@ export default function App() {
       </Suspense>
     </Shell>
   )
+}
+
+/** Pages alumni cannot use (lib/utils ALUMNI_BLOCKED). A direct visit explains why instead of showing the server's 403. */
+function StudentsOnly({ path, children }: { path: string; children: ReactNode }) {
+  const { me } = useAuth()
+  if (!blockedFor(me?.role, path)) return children
+  const voice = path.startsWith('/voice')
+  return <Empty title={voice ? 'Campus Voice is read-only for alumni' : 'Rentals are for current students'}
+    hint={voice ? 'You can read every post. Only current students can post, reply or vote.' : 'Lending and borrowing is limited to students on campus this year.'}
+    action={<Link to={voice ? '/voice' : '/'} className="btn btn-secondary">{voice ? 'Read Campus Voice' : 'Back to home'}</Link>} />
 }

@@ -7,7 +7,7 @@ import { ResourceCard, ThreadCard } from '@/components/Cards'
 import { Avatar, CountUp, Skeleton } from '@/components/ui'
 import Calendar from '@/components/Calendar'
 import Flow from '@/components/Flow'
-import { cn, deptOf, deptTag, formatTime, levelOf, timeAgo } from '@/lib/utils'
+import { blockedFor, cn, deptOf, deptTag, formatTime, levelOf, timeAgo } from '@/lib/utils'
 
 const DAY = 86400000
 
@@ -71,13 +71,13 @@ export default function Home() {
         </div>
       </header>
 
-      <section className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section className={cn('stagger grid grid-cols-2 gap-3', me.role === 'alumni' ? 'lg:grid-cols-2' : 'lg:grid-cols-4')}>
         {([
           ['/resources/new', 'Share a file', 'Notes, past exams, slides', Upload, 'blue'],
           ['/qa/new', 'Ask a question', `${open.length} waiting for answers`, HelpCircle, 'violet'],
           ['/voice/new', 'Speak up', 'Name or no name, your call', Megaphone, 'orange'],
           ['/rentals', 'Borrow something', 'Calculators, lab gear, books', Handshake, 'green'],
-        ] as [string, string, string, LucideIcon, string][]).map(([to, t, sub, Icon, hue]) => (
+        ] as [string, string, string, LucideIcon, string][]).filter(([to]) => !blockedFor(me.role, to)).map(([to, t, sub, Icon, hue]) => (
           <Link key={to} to={to} className={cn(`hue-${hue}`, 'card card-hover group flex items-start gap-3 p-4')}>
             <span className="tile size-9" aria-hidden><Icon size={16} /></span>
             <span className="min-w-0 flex-1">

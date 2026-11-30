@@ -9,6 +9,7 @@ import helmet from 'helmet'
 import type { Config } from './config/env.js'
 import { HttpError, errorHandler, notFound } from './lib/errors.js'
 import { requireAuth } from './middleware/requireAuth.js'
+import { blockAlumni, blockAlumniWrites } from './middleware/blockAlumni.js'
 import { authRouter } from './routes/auth.js'
 import { questionsRouter } from './routes/questions.js'
 import { eventsRouter } from './routes/events.js'
@@ -52,11 +53,11 @@ export function createApp(config: Config) {
   app.use('/api/questions', requireAuth, questionsRouter())
   app.use('/api/events', requireAuth, eventsRouter())
   app.use('/api/announcements', requireAuth, announcementsRouter())
-  app.use('/api/rentals', requireAuth, rentalsRouter())
+  app.use('/api/rentals', requireAuth, blockAlumni, rentalsRouter())
   app.use('/api/me', requireAuth, meRouter())
   app.use('/api/leaderboard', requireAuth, leaderboardRouter())
   app.use('/api/users', requireAuth, usersRouter())
-  app.use('/api/voice', requireAuth, voiceRouter())
+  app.use('/api/voice', requireAuth, blockAlumniWrites, voiceRouter())
   app.use('/api/courses', requireAuth, coursesRouter())
   app.use('/api/notifications', requireAuth, notificationsRouter())
   // Multipart uploads are parsed inside this router (multer), after requireAuth: express.json's 10 kB limit does not apply to them.

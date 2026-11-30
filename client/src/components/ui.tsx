@@ -45,6 +45,12 @@ export function Avatar({ user, size = 36 }: { user: PublicUser | null; size?: nu
   )
 }
 
+/** Shown after a name. Sans and tracking reset so it reads the same inside a Newsreader h1. */
+export function AlumniBadge({ user }: { user: PublicUser | null }) {
+  if (!user?.alumni) return null
+  return <span className="ml-2 inline-block shrink-0 rounded-sm bg-accent-soft px-1.5 align-middle font-sans text-xs font-medium leading-5 tracking-normal text-accent">Alumni</span>
+}
+
 export function Chip({ children, tone, className }: { children: ReactNode; tone?: string; className?: string }) {
   return <span className={cn('chip', tone && `${tone} !border-transparent`, className)}>{children}</span>
 }

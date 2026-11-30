@@ -5,12 +5,13 @@ export type PublicUser = {
   name: string
   major: string
   year: number
+  alumni?: boolean
 }
 
 export type Me = PublicUser & {
   bio: string
   joinedAt: number
-  role: 'student' | 'admin'
+  role: 'student' | 'alumni' | 'admin'
   xp: number
   weeklyXp: number
   rank: number

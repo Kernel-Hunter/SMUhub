@@ -16,7 +16,7 @@ const userSchema = new Schema(
       default: [],
       validate: { validator: (v: string[]) => v.length <= 12 && v.every(isCourseCode), message: 'Unknown course code or more than 12 courses' },
     },
-    role: { type: String, enum: ['student', 'admin'], default: 'student' },
+    role: { type: String, enum: ['student', 'alumni', 'admin'], default: 'student' },
     // No default on purpose: accounts created before sign-up existed have no field and count as verified.
     // Only POST /api/auth/register writes false; only `emailVerified === false` blocks a login.
     emailVerified: { type: Boolean },
@@ -56,10 +56,10 @@ export function toPublicUser(u: UserDoc): PublicUserDto {
  * The public shape other students see (client/src/api/types.ts PublicUser). Never includes the email, nor any part of it:
  * with only three allowed domains, the part before the @ is the address.
  */
-export type ClientUser = { id: string; name: string; major: string; year: number }
+export type ClientUser = { id: string; name: string; major: string; year: number; alumni?: boolean }
 
-export function toClientUser(u: { _id: { toString(): string }; firstName: string; lastName: string; major?: string | null; year?: number | null }): ClientUser {
-  return { id: u._id.toString(), name: `${u.firstName} ${u.lastName}`, major: u.major ?? '', year: u.year ?? 1 }
+export function toClientUser(u: { _id: { toString(): string }; firstName: string; lastName: string; major?: string | null; year?: number | null; role?: string | null }): ClientUser {
+  return { id: u._id.toString(), name: `${u.firstName} ${u.lastName}`, major: u.major ?? '', year: u.year ?? 1, alumni: u.role === 'alumni' }
 }
 
 // Safety net in case a document is ever passed to res.json() directly.

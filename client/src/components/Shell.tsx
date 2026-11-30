@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom'
 import { BookOpen, CalendarDays, HelpCircle, LayoutGrid, LogOut, Megaphone, Menu, Moon, Newspaper, PackageOpen, Plus, Search, Settings, Sun, Trophy, UserRound, X } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
@@ -7,7 +7,7 @@ import { Avatar } from './ui'
 import Palette from './Palette'
 import Flow from './Flow'
 import NotificationBell from './Notifications'
-import { cn, levelOf } from '@/lib/utils'
+import { blockedFor, cn, levelOf } from '@/lib/utils'
 
 const MAIN = [
   { to: '/', label: 'Home', icon: LayoutGrid, end: true, hue: 'blue' },
@@ -65,7 +65,7 @@ function Sidebar({ onNav }: { onNav?: () => void }) {
   return (
     <div className="flex h-full min-w-0 flex-col px-3 py-4" onClick={onNav}>
       <div className="flex items-center justify-between gap-2 px-3"><Logo /></div>
-      <nav className="mt-6 flex flex-col gap-0.5" aria-label="Main">{MAIN.map((n) => <Item key={n.to} {...n} />)}</nav>
+      <nav className="mt-6 flex flex-col gap-0.5" aria-label="Main">{MAIN.filter((n) => !blockedFor(me.role, n.to)).map((n) => <Item key={n.to} {...n} />)}</nav>
       <p className="mt-8 px-3 pb-2 text-xs font-medium text-faint">You</p>
       <nav className="flex flex-col gap-1" aria-label="Account"><Item to={`/u/${me.id}`} label="Profile" icon={UserRound} /><Item to="/settings" label="Settings" icon={Settings} /></nav>
       <div className="mt-auto flex flex-col gap-2 pt-4">
@@ -164,6 +164,8 @@ function NewMenu() {
   const [open, setOpen] = useState(false)
   const btn = useRef<HTMLButtonElement>(null); const list = useRef<HTMLDivElement>(null)
   const nav = useNavigate(); const { pathname } = useLocation()
+  const role = useAuth().me?.role
+  const entries = useMemo(() => NEW_ITEMS.filter((x) => !blockedFor(role, x.to)), [role])
   useEffect(() => { setOpen(false) }, [pathname])
   useEffect(() => {
     if (!open) return
@@ -177,19 +179,19 @@ function NewMenu() {
       else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length]?.focus() }
       else if (e.key === 'Tab') setOpen(false)
       else {
-        const hit = NEW_ITEMS.find((x) => x.key === e.key.toUpperCase())
+        const hit = entries.find((x) => x.key === e.key.toUpperCase())
         if (hit) { e.preventDefault(); setOpen(false); nav(hit.to) }
       }
     }
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey)
-  }, [open, nav])
+  }, [open, nav, entries])
   return (
     <div className="relative">
       <button ref={btn} type="button" onClick={() => setOpen(!open)} className="btn btn-primary btn-sm" aria-expanded={open} aria-haspopup="menu"><Plus size={14} aria-hidden />New</button>
       {open && (<>
         <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} aria-hidden />
         <div ref={list} role="menu" aria-label="Create" className="popover pop absolute right-0 top-10 z-20 w-64 p-1">
-          {NEW_ITEMS.map(({ to, icon: Icon, label, key }) => (
+          {entries.map(({ to, icon: Icon, label, key }) => (
             <Link role="menuitem" key={to} to={to} className="flex items-center gap-3 rounded-sm px-3 py-2 text-sm outline-none hover:bg-hover focus-visible:bg-hover">
               <Icon size={16} className="text-muted" aria-hidden />{label}<span className="kbd ml-auto" aria-hidden>{key}</span>
             </Link>))}

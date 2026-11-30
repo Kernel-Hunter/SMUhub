@@ -4,7 +4,7 @@ import { CheckCircle2, EyeOff, FileUp, MessageSquareQuote, Pencil, Trophy, Zap }
 import { api } from '@/api/client'
 import { useAuth } from '@/auth/AuthContext'
 import { ResourceCard, ThreadCard } from '@/components/Cards'
-import { Avatar, CountUp, ErrorBox, Skeleton } from '@/components/ui'
+import { AlumniBadge, Avatar, CountUp, ErrorBox, Skeleton } from '@/components/ui'
 import { cn } from '@/lib/utils'
 
 export default function Profile() {
@@ -26,7 +26,7 @@ export default function Profile() {
         <div className="flex flex-wrap items-center gap-5 p-6">
           <Avatar user={u} size={72} />
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-medium">{u.name}</h1>
+            <h1 className="text-2xl font-medium">{u.name}<AlumniBadge user={u} /></h1>
             <p className="text-sm text-muted">{u.major}, year {u.year}, joined {new Date(u.joinedAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</p>
           </div>
           {self && <Link to="/settings" className="btn btn-secondary"><Pencil size={14} />Edit profile</Link>}
