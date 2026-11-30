@@ -42,6 +42,10 @@ export const deptOf = (d: string) => DEPT[d] ?? DEPT['Computer Science']
 /** Course-code tag colours: the department dot mixed toward the text colour, so the code passes 4.5:1 in both themes. */
 export const deptTag = (dot: string) => ({ color: `color-mix(in srgb, ${dot} 55%, var(--text))`, background: `color-mix(in srgb, ${dot} 12%, var(--surface))` })
 
+/** Pages alumni cannot use: Rentals, and posting to Campus Voice (they can still read it). The server refuses them too (server/src/middleware/blockAlumni.ts). */
+export const ALUMNI_BLOCKED = ['/rentals', '/voice/new']
+export const blockedFor = (role: string | undefined, to: string) => role === 'alumni' && ALUMNI_BLOCKED.includes(to)
+
 /** Level from total XP: level n starts at 20*n^2 XP. Returns the level, the XP range of that level and the progress (0..1). */
 export function levelOf(xp: number) {
   const level = Math.floor(Math.sqrt(Math.max(0, xp) / 20)), lo = level * level * 20, hi = (level + 1) ** 2 * 20

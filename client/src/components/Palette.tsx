@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, CornerDownLeft, GraduationCap, HelpCircle, Megaphone, Search, CalendarDays, PackageOpen, Trophy, Home, Upload, Plus } from 'lucide-react'
 import { api } from '@/api/client'
+import { useAuth } from '@/auth/AuthContext'
+import { blockedFor } from '@/lib/utils'
 
 type Item = { id: string; label: string; hint: string; to: string; icon: typeof Search }
 const PAGES: Item[] = [
@@ -20,18 +22,18 @@ const PAGES: Item[] = [
 ]
 
 export default function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const nav = useNavigate()
+  const nav = useNavigate(); const role = useAuth().me?.role
   const [q, setQ] = useState(''); const [i, setI] = useState(0)
   const ref = useRef<HTMLInputElement>(null)
   const term = q.trim()
   const res = useQuery({ queryKey: ['palette', 'res', term], queryFn: () => api.resources.list({ q: term }), enabled: open && term.length > 1 })
   const th = useQuery({ queryKey: ['palette', 'th', term], queryFn: async () => [...(await api.threads.list('question', { q: term })), ...(await api.threads.list('voice', { q: term }))], enabled: open && term.length > 1 })
   const items = useMemo<Item[]>(() => {
-    const pages = PAGES.filter((p) => !term || p.label.toLowerCase().includes(term.toLowerCase()))
+    const pages = PAGES.filter((p) => !blockedFor(role, p.to)).filter((p) => !term || p.label.toLowerCase().includes(term.toLowerCase()))
     const r: Item[] = (res.data ?? []).slice(0, 5).map((x) => ({ id: x.id, label: x.title, hint: x.courseCode, to: `/resources/${x.id}`, icon: BookOpen }))
     const t: Item[] = (th.data ?? []).slice(0, 5).map((x) => ({ id: x.id, label: x.title, hint: x.kind === 'question' ? 'Question' : 'Campus Voice', to: `/${x.kind === 'question' ? 'qa' : 'voice'}/${x.id}`, icon: x.kind === 'question' ? HelpCircle : Megaphone }))
     return [...r, ...t, ...pages]
-  }, [term, res.data, th.data])
+  }, [term, res.data, th.data, role])
   // Opens with an empty search; on close, focus goes back to whatever opened it.
   useEffect(() => {
     if (!open) return

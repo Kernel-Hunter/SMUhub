@@ -53,7 +53,7 @@ export function createApp(config: Config) {
   app.use('/api/questions', requireAuth, questionsRouter())
   app.use('/api/events', requireAuth, eventsRouter())
   app.use('/api/announcements', requireAuth, announcementsRouter())
- app.use('/api/rentals', requireAuth, blockAlumni, rentalsRouter())
+  app.use('/api/rentals', requireAuth, blockAlumni, rentalsRouter())
   app.use('/api/me', requireAuth, meRouter())
   app.use('/api/leaderboard', requireAuth, leaderboardRouter())
   app.use('/api/users', requireAuth, usersRouter())

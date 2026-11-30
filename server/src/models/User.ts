@@ -16,7 +16,8 @@ const userSchema = new Schema(
       default: [],
       validate: { validator: (v: string[]) => v.length <= 12 && v.every(isCourseCode), message: 'Unknown course code or more than 12 courses' },
     },
-    role: { type: String, enum: ['student', 'alumni', 'admin'], default: 'student' },    // No default on purpose: accounts created before sign-up existed have no field and count as verified.
+    role: { type: String, enum: ['student', 'alumni', 'admin'], default: 'student' },
+    // No default on purpose: accounts created before sign-up existed have no field and count as verified.
     // Only POST /api/auth/register writes false; only `emailVerified === false` blocks a login.
     emailVerified: { type: Boolean },
     // Copied into the session token (claim "tv"). Raising it ends every session issued before (password reset).

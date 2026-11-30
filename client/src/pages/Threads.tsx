@@ -1,11 +1,12 @@
 import { Link, useSearchParams } from 'react-router-dom'
+import { useAuth } from '@/auth/AuthContext'
 import { useQuery } from '@tanstack/react-query'
 import { HelpCircle, Megaphone, Plus, Search, X } from 'lucide-react'
 import { api } from '@/api/client'
 import { ThreadCard } from '@/components/Cards'
 import Banner, { bannerBtn } from '@/components/Banner'
 import { Empty, ErrorBox, Segmented, Skeleton } from '@/components/ui'
-import { VOICE_LABEL, VOICE_TONE, cn, deptOf } from '@/lib/utils'
+import { VOICE_LABEL, VOICE_TONE, blockedFor, cn, deptOf } from '@/lib/utils'
 import type { ThreadKind } from '@/api/types'
 
 export default function Threads({ kind }: { kind: ThreadKind }) {
@@ -13,6 +14,7 @@ export default function Threads({ kind }: { kind: ThreadKind }) {
   const q = sp.get('q') ?? '', course = sp.get('course') ?? '', category = sp.get('cat') ?? '', sort = (sp.get('sort') ?? 'new') as 'new' | 'top', unsolved = sp.get('open') === '1'
   const set = (k: string, v: string) => setSp((p) => { const n = new URLSearchParams(p); v ? n.set(k, v) : n.delete(k); return n }, { replace: true })
   const qa = kind === 'question'
+  const canPost = !blockedFor(useAuth().me?.role, qa ? '/qa/new' : '/voice/new')
   const courses = useQuery({ queryKey: ['courses'], queryFn: api.courses.list })
   const all = useQuery({ queryKey: ['threads', kind, 'all'], queryFn: () => api.threads.list(kind) })
   const list = useQuery({ queryKey: ['threads', kind, { q, course, category, sort, unsolved }], queryFn: () => api.threads.list(kind, { q, course, category, sort, unsolved }) })
@@ -29,7 +31,7 @@ export default function Threads({ kind }: { kind: ThreadKind }) {
       <Banner tone={qa ? 'violet' : 'orange'} icon={qa ? <HelpCircle size={13} /> : <Megaphone size={13} />} label={qa ? 'Questions' : 'Campus Voice'}
         title={qa ? 'Ask, answer, get unstuck' : 'Say it out loud'}
         sub={qa ? 'Ask by course. When an answer works for you, mark it as accepted.' : 'Feedback on courses, facilities and administration. You can post without your name.'}
-        stats={stats} action={<Link to={qa ? '/qa/new' : '/voice/new'} className={bannerBtn}><Plus size={15} />{qa ? 'Ask a question' : 'New post'}</Link>} />
+        stats={stats} action={canPost && <Link to={qa ? '/qa/new' : '/voice/new'} className={bannerBtn}><Plus size={15} />{qa ? 'Ask a question' : 'New post'}</Link>} />
 
       <div className="grid gap-6 lg:grid-cols-[250px_minmax(0,1fr)]">
         <aside className="card h-fit p-4 lg:sticky lg:top-16">
