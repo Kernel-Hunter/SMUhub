@@ -14,7 +14,7 @@ export default function Calendar({ days, size = 'sm', selected, onSelect }: { da
         const Tag = onSelect && d ? 'button' : 'span'
         return (
           <span key={i} className="grid place-items-center">
-            <Tag {...(Tag === 'button' ? { type: 'button' as const, onClick: () => onSelect!(d) } : {})}
+            <Tag {...(Tag === 'button' ? { type: 'button' as const, onClick: () => onSelect!(d), 'aria-pressed': selected === d, 'aria-label': `${new Date(y, m, d).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}${kind ? ', has events' : ''}` } : {})}
               className={cn('num relative grid place-items-center rounded-full transition-colors', lg ? 'size-10' : 'size-7',
                 today ? 'bg-accent-fill font-semibold text-on-accent' : selected === d ? 'bg-ink text-paper' : d ? 'hover:bg-hover' : '', past && !today && 'text-faint')}>
               {d || ''}{kind && !today && <span className={cn('absolute bottom-1 size-1 rounded-full', kind === 'deadline' ? 'bg-danger' : kind === 'club' ? 'bg-faint' : 'bg-accent')} />}

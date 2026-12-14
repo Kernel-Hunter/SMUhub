@@ -211,6 +211,17 @@ describe('responding, privacy and returns', () => {
     assert.equal(await RentalRequest.countDocuments({ item: item.id, status: 'accepted' }), 1)
   })
 
+  it(`allows ${LIMITS.requestsPerHour} requests per hour per renter, then answers 429`, async () => {
+    const item = (await list()).body.item
+    for (let i = 0; i < LIMITS.requestsPerHour; i++) {
+      const q = (await ask(item.id)).body.request
+      assert.equal((await respond(q.id, false)).status, 200)
+    }
+    const res = await ask(item.id)
+    assert.equal(res.status, 429)
+    assert.equal(res.body.error.code, 'rate_limited')
+  })
+
   it('declining keeps the item available and lets the renter ask again', async () => {
     const item = (await list()).body.item
     const q = (await ask(item.id)).body.request

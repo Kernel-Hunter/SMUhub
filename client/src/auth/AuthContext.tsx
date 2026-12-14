@@ -16,6 +16,9 @@ type Ctx = {
   /** Takes over a session the server just started (after sign-up verification or a password reset). */
   adopt: (user: AuthUser) => void
   logout: () => Promise<void>
+  /** True when the session is valid but the profile could not be loaded (server down): App shows a retry screen. */
+  profileFailed: boolean
+  retry: () => void
 }
 const AuthCtx = createContext<Ctx>(null!)
 export const useAuth = () => useContext(AuthCtx)
@@ -51,14 +54,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [me, toast, qc])
 
   // A new student on this browser (a shared lab PC) must never see what the previous one had loaded.
-  const adopt = (u: AuthUser) => {
-    qc.clear()
+  // Drops every cached query except ['auth'], then sets it. qc.clear() would also drop ['auth'] and detach its
+  // observer, so the app would never re-render with the new user (the login button kept spinning).
+  const switchUser = (u: AuthUser | null) => {
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' })
     qc.setQueryData(['auth'], u)
   }
+  const adopt = (u: AuthUser) => switchUser(u)
 
   // Any 401 from the API means the session is gone: forget everything and show the sign-in page.
   useEffect(() => {
-    const onSignedOut = () => { qc.clear(); qc.setQueryData(['auth'], null) }
+    const onSignedOut = () => switchUser(null)
     window.addEventListener('smuhub:signed-out', onSignedOut)
     return () => window.removeEventListener('smuhub:signed-out', onSignedOut)
   }, [qc])
@@ -67,6 +73,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     me,
     loading: auth.isPending || (!!user && profile.isPending),
+    profileFailed: !!user && profile.isError && !profile.data,
+    retry: () => { void profile.refetch() },
     login: async (email, password) => { adopt(await authApi.login(email, password)) },
     adopt,
     logout: async () => {
@@ -75,8 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         toast('Signed out on this device only: the server is not responding.', 'err')
       } finally {
-        qc.clear()
-        qc.setQueryData(['auth'], null)
+        switchUser(null)
       }
     },
   }

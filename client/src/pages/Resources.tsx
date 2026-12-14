@@ -35,7 +35,7 @@ export default function Resources() {
           </div>
           <p className="mb-2 mt-5 text-xs font-medium text-faint">Type</p>
           <div className="flex flex-wrap gap-2">
-            {Object.entries(KIND_LABEL).map(([k, l]) => <button key={k} onClick={() => set('kind', kind === k ? '' : k)} className={cn('chip h-7 cursor-pointer px-3 text-xs transition-colors', kind === k ? 'bg-accent-soft text-accent ring-1 ring-accent' : 'hover:text-ink')}>{l}</button>)}
+            {Object.entries(KIND_LABEL).map(([k, l]) => <button key={k} aria-pressed={kind === k} onClick={() => set('kind', kind === k ? '' : k)} className={cn('chip h-7 cursor-pointer px-3 text-xs transition-colors', kind === k ? 'bg-accent-soft text-accent ring-1 ring-accent' : 'hover:text-ink')}>{l}</button>)}
           </div>
           <p className="mb-2 mt-5 text-xs font-medium text-faint">Semester</p>
           <Segmented value={semester || 'all'} onChange={(v) => set('sem', v === 'all' ? '' : v)} options={[{ value: 'all', label: 'Any' }, { value: 'S1', label: 'S1' }, { value: 'S2', label: 'S2' }]} />

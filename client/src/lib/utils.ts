@@ -13,9 +13,16 @@ export function timeAgo(t: number) {
 export const formatSize = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
 export const formatDay = (t: number) => new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
 export const formatTime = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+/** "Today", "Tomorrow", "In 3 days" or "Yesterday", counted in calendar days (midnight to midnight), not 24-hour blocks. */
 export function daysUntil(t: number) {
-  const d = Math.ceil((t - Date.now()) / 86400000)
-  return d <= 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In ${d} days`
+  const day = (x: number) => { const d = new Date(x); d.setHours(0, 0, 0, 0); return d.getTime() }
+  const d = Math.round((day(t) - day(Date.now())) / 86400000)
+  return d < 0 ? 'Yesterday' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In ${d} days`
+}
+/** Academic year of a date, e.g. "2026/27" from September 2026 to August 2027. */
+export function academicYear(t = Date.now()) {
+  const d = new Date(t), y = d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1
+  return `${y}/${String((y + 1) % 100).padStart(2, '0')}`
 }
 
 export const KIND_LABEL: Record<ResourceKind, string> = { notes: 'Notes', exam: 'Past exam', summary: 'Summary', slides: 'Slides', tutorial: 'Tutorial' }
@@ -44,7 +51,7 @@ export const deptTag = (dot: string) => ({ color: `color-mix(in srgb, ${dot} 55%
 
 /** Pages alumni cannot use: Rentals, and posting to Campus Voice (they can still read it). The server refuses them too (server/src/middleware/blockAlumni.ts). */
 export const ALUMNI_BLOCKED = ['/rentals', '/voice/new']
-export const blockedFor = (role: string | undefined, to: string) => role === 'alumni' && ALUMNI_BLOCKED.includes(to)
+export const blockedFor = (role: string | undefined, to: string) => role === 'alumni' && ALUMNI_BLOCKED.includes(to.split('?')[0])
 
 /** Level from total XP: level n starts at 20*n^2 XP. Returns the level, the XP range of that level and the progress (0..1). */
 export function levelOf(xp: number) {

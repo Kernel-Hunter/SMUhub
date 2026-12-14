@@ -14,7 +14,7 @@ import { hashPassword } from '../src/lib/password.js'
 import { SESSION_COOKIE } from '../src/lib/session.js'
 import { User } from '../src/models/User.js'
 import { CodeBudget, VerificationCode } from '../src/models/VerificationCode.js'
-import { MAX_DAILY_FAILURES } from '../src/lib/codes.js'
+import { checkCode, issueCode, MAX_DAILY_FAILURES } from '../src/lib/codes.js'
 import { dropTestDb } from './db.js'
 
 const MONGO = process.env.MONGODB_URI_TEST_SIGNUP ?? 'mongodb://127.0.0.1:27017/smuhub_test_signup'
@@ -170,6 +170,16 @@ describe('POST /api/auth/verify', () => {
     assert.equal(cookieOf(res), '')
     assert.equal((await post('verify', { email: EMAIL, code: 'abc', password: PASSWORD })).status, 400)
     assert.equal((await post('verify', { email: 'ghost@medtech.tn', code: '123456', password: PASSWORD })).status, 400)
+  })
+
+  it('never compares more than 5 guesses, even when they arrive in parallel', async () => {
+    // 39 wrong guesses and the right code last, all at once: the attempt is claimed before each comparison,
+    // so the right code comes too late and is refused (with read-then-increment it used to get through).
+    const code = (await issueCode(SECRET, EMAIL, 'reset'))!
+    const guesses = [...Array.from({ length: 39 }, () => wrong(code)), code]
+    const results = await Promise.all(guesses.map((c) => checkCode(SECRET, EMAIL, 'reset', c)))
+    assert.notEqual(results.at(-1), 'ok')
+    assert.equal(results.filter((r) => r === 'ok').length, 0)
   })
 
   it('burns the code after 5 wrong attempts', async () => {

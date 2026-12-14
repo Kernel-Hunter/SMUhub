@@ -42,8 +42,8 @@ export default function Events() {
   const now = new Date(), thisMonth = (t: number) => { const d = new Date(t); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear() }
   const days = new Map<number, string>(); all.filter((e) => thisMonth(e.startsAt)).forEach((e) => { const d = new Date(e.startsAt).getDate(); if (days.get(d) !== 'deadline') days.set(d, e.kind) })
   const shown = all.filter((e) => (kind === 'all' || e.kind === kind) && (!day || (thisMonth(e.startsAt) && new Date(e.startsAt).getDate() === day)))
-  const week = Date.now() + 7 * 86400000
-  const groups: [string, CampusEvent[]][] = ([['Next 7 days', shown.filter((e) => e.startsAt <= week)], ['Later', shown.filter((e) => e.startsAt > week)]] as [string, CampusEvent[]][]).filter(([, l]) => l.length)
+  const nowMs = Date.now(), week = nowMs + 7 * 86400000
+  const groups: [string, CampusEvent[]][] = ([['Next 7 days', shown.filter((e) => e.startsAt >= nowMs && e.startsAt <= week)], ['Later', shown.filter((e) => e.startsAt > week)], ['Already started', shown.filter((e) => e.startsAt < nowMs)]] as [string, CampusEvent[]][]).filter(([, l]) => l.length)
 
   return (
     <div>
@@ -63,7 +63,7 @@ export default function Events() {
         {mode === 'announcement' ? <AnnouncementForm onDone={() => setOpen(false)} /> : (
         <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2"><Field label="Title"><input className="field" required maxLength={100} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field></div>
-          <div><span className="label">Type</span><div className="flex gap-2">{(Object.keys(KIND) as Kind[]).map((k) => <button type="button" key={k} onClick={() => setF({ ...f, kind: k })} className={cn('chip h-9 flex-1 cursor-pointer justify-center text-xs transition-colors', f.kind === k ? KIND[k].soft + ' ring-1 ring-current' : 'hover:text-ink')}>{KIND[k].label}</button>)}</div></div>
+          <div><span className="label">Type</span><div className="flex gap-2">{(Object.keys(KIND) as Kind[]).map((k) => <button type="button" key={k} aria-pressed={f.kind === k} onClick={() => setF({ ...f, kind: k })} className={cn('chip h-9 flex-1 cursor-pointer justify-center text-xs transition-colors', f.kind === k ? KIND[k].soft + ' ring-1 ring-current' : 'hover:text-ink')}>{KIND[k].label}</button>)}</div></div>
           <Field label="When"><input className="field" type="datetime-local" required value={f.when} onChange={(e) => setF({ ...f, when: e.target.value })} /></Field>
           <div className="sm:col-span-2"><Field label="Where"><input className="field" maxLength={80} value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="Room, building or link" /></Field></div>
           <div className="sm:col-span-2"><Field label="Details"><textarea className="field min-h-20" maxLength={500} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field></div>

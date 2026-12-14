@@ -27,7 +27,7 @@ export default function Profile() {
           <Avatar user={u} size={72} />
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-medium">{u.name}<AlumniBadge user={u} /></h1>
-            <p className="text-sm text-muted">{u.major}, year {u.year}, joined {new Date(u.joinedAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</p>
+            <p className="text-sm text-muted">{u.major && `${u.major}, `}year {u.year}, joined {new Date(u.joinedAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</p>
           </div>
           {self && <Link to="/settings" className="btn btn-secondary"><Pencil size={14} />Edit profile</Link>}
           {u.bio && <div className="basis-full"><p className="max-w-2xl text-sm leading-relaxed">{u.bio}</p></div>}

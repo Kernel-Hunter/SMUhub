@@ -60,7 +60,8 @@ export function eventsRouter() {
     if (startsAt > now + 365 * DAY) throw new HttpError(400, 'bad_date', 'Pick a date within the next 12 months.')
     // Count and insert one at a time per student, so parallel requests cannot all pass the count (lib/serial.ts).
     const event = await serialize(`post:${me}`, async () => {
-      const upcoming = await Event.countDocuments({ author: me, startsAt: { $gt: new Date(now) } })
+      // Counted over the same window the feed shows (from one day ago), so events dated in the past hour still count.
+      const upcoming = await Event.countDocuments({ author: me, startsAt: { $gt: new Date(now - DAY) } })
       if (upcoming >= LIMITS.upcomingPerStudent) throw new HttpError(429, 'rate_limited', `You already have ${LIMITS.upcomingPerStudent} upcoming events.`)
       return Event.create({ ...rest, startsAt: new Date(startsAt), location: location || 'TBA', author: me, goers: [me], going: 1 })
     })

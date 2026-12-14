@@ -9,6 +9,11 @@ import { Empty, ErrorBox, Segmented, Skeleton } from '@/components/ui'
 import { VOICE_LABEL, VOICE_TONE, blockedFor, cn, deptOf } from '@/lib/utils'
 import type { ThreadKind } from '@/api/types'
 
+/** One filter row in the sidebar (course or topic) with its count. */
+const Item = ({ on, onClick, dot, label, count }: { on: boolean; onClick: () => void; dot: React.ReactNode; label: React.ReactNode; count: number }) => (
+  <button type="button" aria-pressed={on} onClick={onClick} className={cn('flex items-center gap-3 rounded-md px-2 py-2 text-left text-sm transition-colors', on ? 'bg-accent-soft font-medium text-accent' : 'hover:bg-hover')}>{dot}{label}<span className="num ml-auto text-xs text-faint">{count}</span></button>
+)
+
 export default function Threads({ kind }: { kind: ThreadKind }) {
   const [sp, setSp] = useSearchParams()
   const q = sp.get('q') ?? '', course = sp.get('course') ?? '', category = sp.get('cat') ?? '', sort = (sp.get('sort') ?? 'new') as 'new' | 'top', unsolved = sp.get('open') === '1'
@@ -23,9 +28,6 @@ export default function Threads({ kind }: { kind: ThreadKind }) {
   const stats: [string, number][] = qa
     ? [['Questions', a.length], ['Solved', a.filter((t) => t.solved).length], ['Open', a.filter((t) => !t.solved).length]]
     : [['Posts', a.length], ['Votes', a.reduce((s, t) => s + t.votes, 0)], ['Replies', a.reduce((s, t) => s + t.replyCount, 0)]]
-  const Item = ({ on, onClick, dot, label, count }: { on: boolean; onClick: () => void; dot: React.ReactNode; label: React.ReactNode; count: number }) => (
-    <button onClick={onClick} className={cn('flex items-center gap-3 rounded-md px-2 py-2 text-left text-sm transition-colors', on ? 'bg-accent-soft font-medium text-accent' : 'hover:bg-hover')}>{dot}{label}<span className="num ml-auto text-xs text-faint">{count}</span></button>
-  )
   return (
     <div>
       <Banner tone={qa ? 'violet' : 'orange'} icon={qa ? <HelpCircle size={13} /> : <Megaphone size={13} />} label={qa ? 'Questions' : 'Campus Voice'}

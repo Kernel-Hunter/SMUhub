@@ -68,19 +68,26 @@ async function spendBudget(email: string, purpose: CodePurpose) {
  */
 export async function checkCode(secret: string, email: string, purpose: CodePurpose, code: string): Promise<CodeCheck> {
   if (await budgetSpent(email, purpose)) return 'blocked'
-  const doc = await VerificationCode.findOne({ email, purpose })
-  if (!doc || doc.expiresAt.getTime() <= Date.now()) return 'invalid'
-  if (doc.attempts >= MAX_CODE_ATTEMPTS) return 'locked'
+  // Claim one attempt atomically BEFORE comparing: parallel guesses each take their own slot, so no more than
+  // MAX_CODE_ATTEMPTS comparisons can ever happen for one code (a read-then-increment let a burst through).
+  const doc = await VerificationCode.findOneAndUpdate(
+    { email, purpose, expiresAt: { $gt: new Date() }, attempts: { $lt: MAX_CODE_ATTEMPTS } },
+    { $inc: { attempts: 1 } },
+    { returnDocument: 'after' },
+  )
+  if (!doc) {
+    const burned = await VerificationCode.exists({ email, purpose, expiresAt: { $gt: new Date() }, attempts: { $gte: MAX_CODE_ATTEMPTS } })
+    return burned ? 'locked' : 'invalid'
+  }
 
   const expected = Buffer.from(doc.codeHash, 'hex')
   const given = Buffer.from(hashCode(secret, purpose, email, code), 'hex')
   if (expected.length === given.length && timingSafeEqual(expected, given)) {
-    // Atomic: two parallel requests with the right code cannot both succeed, and a code burned meanwhile stays burned.
-    const used = await VerificationCode.findOneAndDelete({ _id: doc._id, codeHash: doc.codeHash, attempts: { $lt: MAX_CODE_ATTEMPTS } })
+    // Atomic: two parallel requests with the right code cannot both succeed.
+    const used = await VerificationCode.findOneAndDelete({ _id: doc._id, codeHash: doc.codeHash })
     if (used) await CodeBudget.deleteOne({ email, purpose })
     return used ? 'ok' : 'invalid'
   }
   await spendBudget(email, purpose)
-  const after = await VerificationCode.findOneAndUpdate({ _id: doc._id, attempts: { $lt: MAX_CODE_ATTEMPTS } }, { $inc: { attempts: 1 } }, { returnDocument: 'after' })
-  return !after || after.attempts >= MAX_CODE_ATTEMPTS ? 'locked' : 'invalid'
+  return doc.attempts >= MAX_CODE_ATTEMPTS ? 'locked' : 'invalid'
 }

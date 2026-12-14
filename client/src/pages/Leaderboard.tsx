@@ -5,7 +5,7 @@ import { Crown, ShieldCheck, Trophy } from 'lucide-react'
 import { api } from '@/api/client'
 import { RULES } from '@/api/rules'
 import Banner from '@/components/Banner'
-import { Avatar, AlumniBadge, CountUp, ErrorBox, Skeleton } from '@/components/ui'
+import { AlumniBadge, Avatar, CountUp, Empty, ErrorBox, Skeleton } from '@/components/ui'
 import { cn } from '@/lib/utils'
 
 const MEDAL = [
@@ -30,7 +30,9 @@ export default function Leaderboard() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
-          {isLoading ? <Skeleton rows={6} /> : error ? <ErrorBox error={error} /> : (
+          {isLoading ? <Skeleton rows={6} /> : error ? <ErrorBox error={error} /> : !data?.length ? (
+            <Empty title={period === 'week' ? 'No points yet this week' : 'No points yet'} hint="Share a file or answer a question: points appear when classmates find it useful." />
+          ) : (
             <>
               <div className="card mb-5 grid grid-cols-3 items-end gap-3 px-4 pt-6 sm:px-8">
                 {podium.map((r, i) => { if (!r) return <span key={i} />; const m = MEDAL[r.rank - 1] ?? MEDAL[2]; return (

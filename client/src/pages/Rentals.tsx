@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Calculator, FlaskConical, Handshake, KeyRound, Laptop, Package, Plus, ShieldAlert, X } from 'lucide-react'
 import { api } from '@/api/client'
@@ -56,7 +57,9 @@ function ItemCard({ it }: { it: RentalItem }) {
 
 export default function Rentals() {
   const qc = useQueryClient(); const toast = useToast()
-  const [cat, setCat] = useState<RentalCategory | 'all'>('all'); const [open, setOpen] = useState(false); const [err, setErr] = useState('')
+  const [cat, setCat] = useState<RentalCategory | 'all'>('all'); const [params, setParams] = useSearchParams(); const [open, setOpen] = useState(params.get('new') === 'item'); const [err, setErr] = useState('')
+  // ?new=item (New menu) opens the form, also when already on this page; the parameter is then removed.
+  useEffect(() => { if (params.get('new') === 'item') { setOpen(true); setParams({}, { replace: true }) } }, [params, setParams])
   const [f, setF] = useState({ title: '', category: 'calculator' as RentalCategory, pricePerDay: 2, deposit: 20, condition: 'good' as 'new' | 'good' | 'worn', description: '', contact: '' })
   const list = useQuery({ queryKey: ['rentals'], queryFn: api.rentals.list })
   const incoming = useQuery({ queryKey: ['incoming'], queryFn: api.rentals.incoming })
@@ -74,7 +77,7 @@ export default function Rentals() {
       {open && (
         <form className="card rise mb-7 grid gap-4 p-6 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setErr(''); create.mutate() }}>
           <div className="sm:col-span-2"><Field label="Item"><input className="field" required maxLength={80} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Casio fx-991EX" /></Field></div>
-          <div className="sm:col-span-2"><span className="label">Category</span><div className="flex flex-wrap gap-2">{(Object.keys(CAT) as RentalCategory[]).map((k) => { const I = CAT[k].icon; return <button type="button" key={k} onClick={() => setF({ ...f, category: k })} className={cn('chip h-9 cursor-pointer gap-2 px-3 text-xs transition-colors', f.category === k ? CAT[k].soft + ' ring-1 ring-current' : 'hover:text-ink')}><I size={14} />{RENTAL_LABEL[k]}</button> })}</div></div>
+          <div className="sm:col-span-2"><span className="label">Category</span><div className="flex flex-wrap gap-2">{(Object.keys(CAT) as RentalCategory[]).map((k) => { const I = CAT[k].icon; return <button type="button" key={k} aria-pressed={f.category === k} onClick={() => setF({ ...f, category: k })} className={cn('chip h-9 cursor-pointer gap-2 px-3 text-xs transition-colors', f.category === k ? CAT[k].soft + ' ring-1 ring-current' : 'hover:text-ink')}><I size={14} />{RENTAL_LABEL[k]}</button> })}</div></div>
           <Field label="Condition"><select className="field" value={f.condition} onChange={(e) => setF({ ...f, condition: e.target.value as typeof f.condition })}><option value="new">New</option><option value="good">Good</option><option value="worn">Worn</option></select></Field>
           <div className="grid grid-cols-2 gap-3"><Field label="TND per day"><input className="field" type="number" min={0} max={200} value={f.pricePerDay} onChange={(e) => setF({ ...f, pricePerDay: +e.target.value })} /></Field><Field label="Deposit"><input className="field" type="number" min={0} max={2000} value={f.deposit} onChange={(e) => setF({ ...f, deposit: +e.target.value })} /></Field></div>
           <div className="sm:col-span-2"><Field label="Description"><textarea className="field min-h-20" maxLength={400} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field></div>
@@ -87,8 +90,8 @@ export default function Rentals() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_290px]">
         <section className="min-w-0">
           <div className="-mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1">
-            <button className={pill(cat === 'all')} onClick={() => setCat('all')}>All<span className="num text-xs opacity-60">{all.length}</span></button>
-            {(Object.keys(CAT) as RentalCategory[]).map((k) => { const I = CAT[k].icon; return <button key={k} className={pill(cat === k)} onClick={() => setCat(k)}><span className={cn('grid size-5 place-items-center rounded-full', cat === k ? '' : CAT[k].soft)}><I size={12} /></span>{RENTAL_LABEL[k]}<span className="num text-xs opacity-60">{all.filter((i) => i.category === k).length}</span></button> })}
+            <button aria-pressed={cat === 'all'} className={pill(cat === 'all')} onClick={() => setCat('all')}>All<span className="num text-xs opacity-60">{all.length}</span></button>
+            {(Object.keys(CAT) as RentalCategory[]).map((k) => { const I = CAT[k].icon; return <button key={k} aria-pressed={cat === k} className={pill(cat === k)} onClick={() => setCat(k)}><span className={cn('grid size-5 place-items-center rounded-full', cat === k ? '' : CAT[k].soft)}><I size={12} /></span>{RENTAL_LABEL[k]}<span className="num text-xs opacity-60">{all.filter((i) => i.category === k).length}</span></button> })}
           </div>
           {list.isLoading ? <Skeleton rows={3} /> : list.error ? <ErrorBox error={list.error} /> : !items.length ? <Empty title="No items yet" hint="List something you do not need every day." /> : <div className="grid gap-4 stagger sm:grid-cols-2 2xl:grid-cols-3">{items.map((i) => <ItemCard key={i.id} it={i} />)}</div>}
         </section>

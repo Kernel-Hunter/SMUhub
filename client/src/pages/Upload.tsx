@@ -8,7 +8,7 @@ import { COURSES } from '@/api/courses'
 import Banner from '@/components/Banner'
 import { FileBadge } from '@/components/Cards'
 import { Field, Spinner, useToast } from '@/components/ui'
-import { KIND_LABEL, cn, errMsg, formatSize } from '@/lib/utils'
+import { academicYear, cn, errMsg, formatSize, KIND_LABEL } from '@/lib/utils'
 import type { ResourceKind } from '@/api/types'
 
 export default function Upload() {
@@ -16,7 +16,7 @@ export default function Upload() {
   const courses = useQuery({ queryKey: ['courses'], queryFn: api.courses.list })
   const [file, setFile] = useState<File | null>(null); const [drag, setDrag] = useState(false); const [err, setErr] = useState('')
   const course = (useSearchParams()[0].get('course') ?? '').toUpperCase() // /resources/new?course=CS224 from a course page
-  const [f, setF] = useState({ title: '', description: '', courseCode: COURSES.some((c) => c[0] === course) ? course : '', kind: 'notes' as ResourceKind, semester: 'S1' as 'S1' | 'S2', academicYear: '2025/26' })
+  const [f, setF] = useState({ title: '', description: '', courseCode: COURSES.some((c) => c[0] === course) ? course : '', kind: 'notes' as ResourceKind, semester: 'S1' as 'S1' | 'S2', academicYear: academicYear() })
   const input = useRef<HTMLInputElement>(null)
   const m = useMutation({
     mutationFn: () => api.resources.upload({ ...f, file: file! }),
@@ -28,6 +28,7 @@ export default function Upload() {
     const ext = x.name.split('.').pop()?.toLowerCase() ?? ''
     if (!(RULES.allowedExt as readonly string[]).includes(ext)) return setErr(`That file type isn't allowed. Use ${RULES.allowedExt.join(', ').toUpperCase()}.`)
     if (x.size > RULES.maxBytes) return setErr('That file is over 25 MB.')
+    if (x.size < RULES.minBytes) return setErr('That file is too small to be a real resource (10 KB min).')
     setFile(x); if (!f.title) setF((s) => ({ ...s, title: x.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ') }))
   }
   const drop = (e: DragEvent) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files[0]) }
@@ -39,6 +40,8 @@ export default function Upload() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <form onSubmit={submit} className="card grid gap-5 p-6">
           <div onDragOver={(e) => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={drop} onClick={() => !file && input.current?.click()}
+            role={file ? undefined : 'button'} tabIndex={file ? undefined : 0} aria-label={file ? undefined : 'Choose a file to upload'}
+            onKeyDown={(e) => { if (!file && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); input.current?.click() } }}
             className={cn('flex cursor-pointer flex-col items-center rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors', drag ? 'border-accent bg-accent-soft' : 'border-line-strong bg-hover hover:border-accent/50')}>
             {file ? (
               <div className="flex items-center gap-3 text-left"><FileBadge ext={file.name.split('.').pop()?.toLowerCase() ?? 'pdf'} /><span><span className="flex items-center gap-2 text-sm font-medium"><FileCheck2 size={14} className="text-success" />{file.name}</span><span className="text-xs text-muted">{formatSize(file.size)}</span></span>

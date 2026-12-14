@@ -89,6 +89,11 @@ describe('adding and listing events', () => {
     assert.equal((await add(omar)).status, 201)
   })
 
+  it('counts events dated in the past hour toward the limit', async () => {
+    for (let i = 0; i < LIMITS.upcomingPerStudent; i++) assert.equal((await add(lina, { startsAt: Date.now() - 30 * 60_000 })).status, 201)
+    assert.equal((await add(lina, { startsAt: Date.now() - 30 * 60_000 })).status, 429)
+  })
+
   it('keeps the upcoming limit with parallel requests', async () => {
     const res = await Promise.all(Array.from({ length: 20 }, (_, i) => add(lina, { startsAt: Date.now() + (i + 1) * DAY })))
     assert.equal(res.filter((r) => r.status === 201).length, LIMITS.upcomingPerStudent)

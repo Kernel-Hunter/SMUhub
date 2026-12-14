@@ -51,7 +51,7 @@ export default function ThreadDetail({ kind }: { kind: ThreadKind }) {
                       {r.accepted && <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-success"><CheckCircle2 size={13} />Accepted answer</p>}
                       <p className="whitespace-pre-line text-sm leading-relaxed">{r.body}</p>
                       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted"><Avatar user={r.author} size={20} />{r.author ? <Link className="font-medium text-ink hover:text-accent" to={`/u/${r.author.id}`}>{r.author.name}</Link> : 'Anonymous'}<AlumniBadge user={r.author} /><span className="text-faint">·</span>{timeAgo(r.createdAt)}
-                        {qa && t.mine && !t.solved && <button className="btn btn-ghost btn-sm ml-auto" onClick={() => accept.mutate(r.id)}><CheckCircle2 size={13} />Accept</button>}</div>
+                        {qa && t.mine && !t.solved && !r.mine && <button className="btn btn-ghost btn-sm ml-auto" onClick={() => accept.mutate(r.id)}><CheckCircle2 size={13} />Accept</button>}</div>
                     </div>
                   </div>
                 ))}
@@ -71,7 +71,7 @@ export default function ThreadDetail({ kind }: { kind: ThreadKind }) {
           <div className="card p-5">
             <p className="text-xs font-medium text-faint">Posted by</p>
             {t.author ? (
-              <Link to={`/u/${t.author.id}`} className="mt-3 flex items-center gap-3"><Avatar user={t.author} size={38} /><span className="leading-tight"><span className="block text-sm font-semibold">{t.author.name}<AlumniBadge user={t.author} /></span><span className="text-xs text-muted">{t.author.major}, year {t.author.year}</span></span></Link>
+              <Link to={`/u/${t.author.id}`} className="mt-3 flex items-center gap-3"><Avatar user={t.author} size={38} /><span className="leading-tight"><span className="block text-sm font-semibold">{t.author.name}<AlumniBadge user={t.author} /></span><span className="text-xs text-muted">{t.author.major && `${t.author.major}, `}year {t.author.year}</span></span></Link>
             ) : <p className="mt-3 flex items-center gap-3"><span className="grid size-10 place-items-center rounded-full bg-hover text-muted"><EyeOff size={16} /></span><span className="text-sm font-semibold">Anonymous student{t.mine && ' (you)'}</span></p>}
             <div className="mt-5 grid grid-cols-2 gap-2 text-center">
               <div className="rounded-md bg-hover py-3"><p className="num flex items-center justify-center gap-1 text-base font-medium text-heading"><ThumbsUp size={13} />{t.votes}</p><p className="text-xs text-muted">votes</p></div>

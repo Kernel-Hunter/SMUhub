@@ -26,6 +26,7 @@ export default function Login() {
       // Right password, email not confirmed yet: send a fresh code and ask for it.
       if (x instanceof ApiError && x.code === 'email_not_verified') { rememberPendingPassword(p); navigate('/verify', { state: { email: email.trim().toLowerCase(), resend: true } }); return }
       setErr(errMsg(x)); setP(''); setBusy(false)
+      setTimeout(() => document.getElementById('login-password')?.focus())
     }
   }
   return (

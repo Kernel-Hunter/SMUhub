@@ -40,9 +40,11 @@ function FromLogin() {
 }
 
 export default function App() {
-  const { me, loading } = useAuth()
+  const { me, loading, profileFailed, retry } = useAuth()
   // Wait for GET /api/auth/me before choosing a screen, so the Login page never flashes for signed-in students.
   if (loading) return <div className="mx-auto max-w-3xl p-10"><Skeleton rows={3} /></div>
+  // Signed in, but GET /api/me failed (server restarting): offer a retry instead of showing the sign-in page.
+  if (profileFailed) return <div className="mx-auto max-w-md p-10"><Empty title="Could not load your profile" hint="The server did not answer. Check your connection and try again." action={<button type="button" className="btn btn-primary" onClick={retry}>Try again</button>} /></div>
   if (!me) {
     return (
       <Routes>

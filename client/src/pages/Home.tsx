@@ -144,7 +144,7 @@ export default function Home() {
           <section className="card p-5">
             <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">{now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2><Link to="/events" className="text-xs font-medium text-accent hover:underline">Open calendar</Link></div>
             <Calendar days={evDays} />
-            <ol className="mt-4 grid grid-cols-1 gap-1 border-t border-line pt-3">{events.data?.slice(0, 3).map((e) => (
+            <ol className="mt-4 grid grid-cols-1 gap-1 border-t border-line pt-3">{events.data?.filter((e) => e.startsAt >= Date.now()).slice(0, 3).map((e) => (
               <li key={e.id} className="flex items-center gap-3 rounded-sm px-2 py-2 transition-colors hover:bg-hover">
                 <span className={cn('grid size-9 shrink-0 place-content-center rounded-sm text-center', e.kind === 'deadline' ? 'bg-danger-soft text-danger' : e.kind === 'event' ? 'bg-accent-soft text-accent' : 'bg-subtle text-muted')}><span className="num text-sm font-semibold">{new Date(e.startsAt).getDate()}</span></span>
                 <span className="min-w-0"><span className="block truncate text-sm font-medium">{e.title}</span><span className="text-xs text-muted">{new Date(e.startsAt).toLocaleDateString(undefined, { weekday: 'short' })}, {formatTime(e.startsAt)}</span></span>

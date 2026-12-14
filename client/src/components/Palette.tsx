@@ -54,7 +54,7 @@ export default function Palette({ open, onClose }: { open: boolean; onClose: () 
         if (e.key === 'Escape') onClose()
       }}>
         <div className="flex items-center gap-3 border-b border-line px-4"><Search size={16} className="text-faint" aria-hidden />
-          <input ref={ref} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search files, questions and pages" className="h-12 w-full bg-transparent py-3 text-base outline-none focus-visible:!outline-none placeholder:text-faint" aria-label="Search" /><span className="kbd" aria-hidden>esc</span></div>
+          <input ref={ref} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search files, questions and pages" className="h-12 w-full bg-transparent py-3 text-base outline-none focus-visible:!outline-none placeholder:text-faint" aria-label="Search" /><span className="kbd" aria-hidden>esc</span></div>
         <ul className="max-h-[50vh] overflow-auto p-2">
           {items.length === 0 && <li className="px-3 py-8 text-center text-sm text-muted">Nothing matches “{term}”. Try a course code like CS224</li>}
           {items.map((it, n) => { const Icon = it.icon; return (

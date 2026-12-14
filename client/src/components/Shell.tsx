@@ -26,7 +26,7 @@ const NEW_ITEMS = [
   { to: '/voice/new', icon: Megaphone, label: 'Post to Campus Voice', key: 'V' },
   { to: '/events?new=announcement', icon: Newspaper, label: 'Post an announcement', key: 'N' },
   { to: '/events?new=event', icon: CalendarDays, label: 'Add an event', key: 'E' },
-  { to: '/rentals', icon: PackageOpen, label: 'Lend something', key: 'R' },
+  { to: '/rentals?new=item', icon: PackageOpen, label: 'Lend something', key: 'R' },
 ]
 const TITLES: Record<string, string> = { '': 'Home', resources: 'Library', qa: 'Questions', voice: 'Campus Voice', events: 'Calendar & news', rentals: 'Rentals', leaderboard: 'Leaderboard', settings: 'Settings', u: 'Profile', courses: 'Courses' }
 
@@ -192,7 +192,7 @@ function NewMenu() {
         <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} aria-hidden />
         <div ref={list} role="menu" aria-label="Create" className="popover pop absolute right-0 top-10 z-20 w-64 p-1">
           {entries.map(({ to, icon: Icon, label, key }) => (
-            <Link role="menuitem" key={to} to={to} className="flex items-center gap-3 rounded-sm px-3 py-2 text-sm outline-none hover:bg-hover focus-visible:bg-hover">
+            <Link role="menuitem" key={to} to={to} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-sm px-3 py-2 text-sm outline-none hover:bg-hover focus-visible:bg-hover">
               <Icon size={16} className="text-muted" aria-hidden />{label}<span className="kbd ml-auto" aria-hidden>{key}</span>
             </Link>))}
         </div></>)}

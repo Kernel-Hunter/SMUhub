@@ -16,7 +16,7 @@ import { RentalItem, RentalRequest } from '../models/Rental.js'
  */
 
 const DAY = 86_400_000
-export const LIMITS = { listingsPerStudent: 10, maxRentalDays: 30 }
+export const LIMITS = { listingsPerStudent: 10, maxRentalDays: 30, requestsPerHour: 10 }
 
 const newItem = z.object({
   title: z.string().trim().min(4).max(80),
@@ -131,6 +131,11 @@ export function rentalsRouter() {
     }
     if (await RentalRequest.exists({ item: item._id, renter: me, status: { $in: ['pending', 'accepted'] } })) {
       throw new HttpError(409, 'duplicate', 'You already have a pending request for this item.')
+    }
+    // At most LIMITS.requestsPerHour requests per student per hour, across all items: asking again after a decline
+    // stays possible, but nobody can flood owners with notifications.
+    if ((await RentalRequest.countDocuments({ renter: me, createdAt: { $gt: new Date(now - 3_600_000) } })) >= LIMITS.requestsPerHour) {
+      throw new HttpError(429, 'rate_limited', 'Too many requests in the last hour. Try again later.')
     }
     try {
       const q = await RentalRequest.create({ item: item._id, owner: item.owner, renter: me, from: new Date(from), to: new Date(to), note })
