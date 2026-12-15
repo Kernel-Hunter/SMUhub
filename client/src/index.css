@@ -1,9 +1,20 @@
+/* ============================================================================
+   Global stylesheet of SMUhub, imported once in main.tsx so every page gets it.
+   Where it fits: main.tsx -> providers -> App routes -> Shell -> pages. Components use Tailwind class names
+   and the small custom classes below (.btn, .card, .field...); all colours come from the tokens here.
+   Order of this file: imports, design tokens (light then dark), Tailwind theme mapping, base element
+   styles, component classes, motion, section hues, and a few one-off pieces (toasts, sidebar rows).
+   ============================================================================ */
+/* Tailwind v4 itself, then the self-hosted fonts (no request to Google Fonts, so it works offline and
+   does not leak visits to a third party). Plex Sans for the interface, Newsreader for titles, Plex Mono for codes. */
 @import 'tailwindcss';
 @import '@fontsource-variable/ibm-plex-sans';
 @import '@fontsource-variable/newsreader/opsz.css';
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
 
+/* Makes Tailwind's dark: prefix follow a .dark class on <html> (set by the theme button and index.html)
+   instead of only the system setting, so the student can choose. :where() adds no extra specificity. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
@@ -14,6 +25,7 @@
    Change colours here, never in components.
    ============================================================================ */
 :root {
+  /* Light theme values. Every colour is a CSS variable, so the dark theme only has to change the variables. */
   /* surfaces */
   --shell: #eceff2;           /* outer frame behind the sidebar and the sheet */
   --bg: #f8f9fb;              /* the working sheet */
@@ -46,6 +58,8 @@
   --night: #14283b; --night-2: #0f2031;
   color-scheme: light;
 }
+/* Dark theme: the same variable names with new values. Adding the .dark class to <html> swaps the whole app at once.
+   Shadows are replaced by thin light edges, because dark shadows do not show on a dark background. */
 .dark {
   --shell: #090e13;
   --bg: #0e141b;
@@ -80,6 +94,9 @@
   --ink: var(--text); --line: var(--border); --line-strong: var(--border-strong);
 }
 
+/* Tells Tailwind about our tokens, so classes like bg-surface, text-muted, border-line, font-display and
+   rounded-xl exist and point at the variables above. "inline" keeps the var() reference, so the classes
+   change with the theme instead of being frozen to the light values. */
 @theme inline {
   --color-shell: var(--shell); --color-bg: var(--bg); --color-surface: var(--surface); --color-subtle: var(--subtle);
   --color-border: var(--border); --color-border-strong: var(--border-strong); --color-border-input: var(--border-input);
@@ -113,21 +130,35 @@
   --ease-drawer: cubic-bezier(.32, .72, 0, 1);
 }
 
+/* ---------- Base element styles ----------
+   scroll-padding-top: when jumping to an #anchor, leave room for the sticky header so it does not cover the target. */
 html { background: var(--bg); scroll-padding-top: 64px; }
+/* Smooth scrolling only for people who have not asked their system for less motion. */
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+/* Default text: 14px Plex Sans in the main text colour. antialiased gives thinner, cleaner text on macOS.
+   text-wrap: pretty avoids a single word alone on the last line of a paragraph. */
 body { margin: 0; font-family: var(--font-sans); font-size: 14px; line-height: 20px; color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; text-wrap: pretty; }
+/* Headings in night blue. balance spreads a heading evenly over its lines. */
 h1, h2, h3 { color: var(--heading); text-wrap: balance; }
 /* Titles are set in Newsreader: the one expressive face, used for page titles and big figures only. */
 h1, .display { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.012em; font-optical-sizing: auto; }
+/* Selected text uses a light accent instead of the browser's default blue. */
 ::selection { background: var(--accent-soft); }
+/* Keyboard focus ring. :focus-visible only shows it for keyboard users, not on mouse clicks.
+   Required for accessibility: keyboard users must always see where they are. */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 /* Containers focused by script (the page after navigation) get no ring: only controls do. */
 [tabindex="-1"]:focus-visible { outline: none; }
 /* One icon stroke everywhere (lucide defaults to 2). */
 svg.lucide { stroke-width: 1.5; }
+/* People who ask their system for more contrast get darker borders everywhere. */
 @media (prefers-contrast: more) { :root { --border: var(--border-strong); } }
 
+/* ---------- Component classes ----------
+   Inside @layer components, so a Tailwind utility on the same element (e.g. "btn h-9") still wins. */
 @layer components {
+  /* Text helpers. tabular-nums makes every digit the same width, so changing numbers do not wiggle.
+     .eyebrow is the small grey label above a title. */
   .num { font-variant-numeric: tabular-nums; }
   .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   .eyebrow { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted); }
@@ -137,18 +168,25 @@ svg.lucide { stroke-width: 1.5; }
   /* clickable cards: a border and shadow step on hover, no movement */
   .card-hover { transition: border-color .15s var(--ease-out), box-shadow .15s var(--ease-out); }
   @media (hover: hover) { .card-hover:hover { border-color: var(--border-strong); box-shadow: var(--shadow-lift); } }
+  /* A list in one card, with a 1px line between rows (the "* + *" selector means every row except the first). */
   .rows { display: block; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-card); }
   .rows > * + * { border-top: 1px solid var(--border); }
+  /* Floating panels: menus, the notification panel, the search palette. The only place with a real shadow. */
   .popover { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-pop); }
 
   /* buttons */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid transparent; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; cursor: pointer; color: var(--text); background: transparent; transition: background-color .15s, border-color .15s, color .15s, transform .1s var(--ease-out); }
+  /* Disabled buttons look faded and show a "not allowed" cursor. */
   .btn:disabled { opacity: .5; cursor: not-allowed; }
+  /* A small press effect, so a click feels physical. */
   .btn:active:not(:disabled) { transform: scale(.97); }
+  /* Main action: filled with the SMU blue. The inset white line gives a slight raised edge. */
   .btn-primary, .btn-accent { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 1px 2px rgb(16 22 29 / .12); }
   .btn-primary:hover:not(:disabled), .btn-accent:hover:not(:disabled) { background: var(--accent-hover); }
+  /* Secondary action: white with a border. */
   .btn-ghost, .btn-secondary { background: var(--surface); border-color: var(--border-strong); }
   .btn-ghost:hover:not(:disabled), .btn-secondary:hover:not(:disabled) { background: var(--subtle); }
+  /* Smaller button for tight places (rows, the New menu). */
   .btn-sm { height: 28px; padding: 0 8px; gap: 4px; font-size: 12px; line-height: 16px; }
   /* square icon buttons (header, rows, dialogs) */
   .icon-btn { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 6px; color: var(--muted); transition: background-color .15s, color .15s; }
@@ -162,24 +200,32 @@ svg.lucide { stroke-width: 1.5; }
 
   /* forms */
   .field { width: 100%; height: 36px; padding: 0 12px; background: var(--surface); border: 1px solid var(--border-input); border-radius: 8px; font-size: 14px; line-height: 20px; color: var(--text); transition: border-color .15s; }
+  /* Text areas grow with their rows instead of the fixed 36px height. */
   textarea.field { height: auto; padding: 8px 12px; }
+  /* Placeholder text is lighter than real input, so the two are not confused. */
   .field::placeholder { color: var(--faint); }
   @media (max-width: 639px) { .field { font-size: 16px; } } /* stops iOS zooming into the field */
+  /* Focused field: accent border and ring. The negative offset draws the ring over the border instead of outside it. */
   .field:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+  /* Field label above the control. */
   .label { display: block; margin-bottom: 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text); }
 
   /* small elements */
+  /* .chip: small grey tag (course code, category). .kbd: keyboard key hint such as "esc" or "K". */
   .chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 6px; font-size: 12px; line-height: 16px; font-weight: 500; background: var(--subtle); color: var(--muted); }
   .kbd { font-family: var(--font-mono); font-size: 12px; line-height: 1; padding: 2px 4px; border-radius: 4px; color: var(--faint); border: 1px solid var(--border); }
 }
 
 /* Motion. 'backwards' fill: the end state is not held after the animation, so hover transforms still work. */
+/* rise: fade in while moving up 4px. fade: fade in only. Used on page headers and the drawer overlay. */
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
 @keyframes fade { from { opacity: 0 } }
+/* .rise animates one element. .stagger animates each child, one after the other (50ms apart), so lists appear in a gentle wave. */
 .rise { animation: rise .24s var(--ease-out) backwards; }
 .stagger > * { animation: rise .24s var(--ease-out) backwards; }
 .stagger > *:nth-child(2) { animation-delay: 50ms } .stagger > *:nth-child(3) { animation-delay: 100ms } .stagger > *:nth-child(4) { animation-delay: 150ms }
 .stagger > *:nth-child(5) { animation-delay: 200ms } .stagger > *:nth-child(6) { animation-delay: 250ms }
+/* Bars that grow from zero: .bar upward (charts), .bar-x from the left (progress bars). */
 @keyframes grow { from { transform: scaleY(0) } }
 .bar { transform-origin: bottom; animation: grow .4s var(--ease-out) backwards; }
 @keyframes grow-x { from { transform: scaleX(0) } }
@@ -187,6 +233,7 @@ svg.lucide { stroke-width: 1.5; }
 /* Menus and popovers: open from their trigger, interruptible. Close is instant. */
 .pop { transform-origin: top right; transition: opacity .15s var(--ease-out), transform .15s var(--ease-out); }
 @starting-style { .pop { opacity: 0; transform: translateY(-4px) scale(.98); } }
+/* The mobile drawer slides in from the left edge. */
 @keyframes in-left { from { transform: translateX(-100%) } }
 .drawer { animation: in-left .25s var(--ease-drawer) backwards; }
 /* Reduced motion: no movement, but colour and opacity feedback stay, and so does the spinner. */
@@ -200,6 +247,7 @@ svg.lucide { stroke-width: 1.5; }
    Section hues. One muted colour per area of the app, used for small accents only:
    icon tiles, header tint, active nav marker, chips. No gradients.
    ============================================================================ */
+/* Light theme hues. --hue is the colour itself, --hue-ink a darker version that is readable as text. */
 .hue-blue   { --hue: #007fa4; --hue-ink: #006a89; }
 .hue-violet { --hue: #5b54c9; --hue-ink: #4a43b3; }
 .hue-orange { --hue: #c9581b; --hue-ink: #a84612; }
@@ -207,6 +255,7 @@ svg.lucide { stroke-width: 1.5; }
 .hue-green  { --hue: #1f8558; --hue-ink: #186c47; }
 .hue-gold   { --hue: #b07914; --hue-ink: #8a5e0c; }
 .hue-plum   { --hue: #93458a; --hue-ink: #7a3772; }
+/* Dark theme hues: lighter versions, so they stay readable on the dark background. */
 .dark .hue-blue   { --hue: #3fb0d0; --hue-ink: #5cc0dc; }
 .dark .hue-violet { --hue: #8f88f0; --hue-ink: #a59ff5; }
 .dark .hue-orange { --hue: #f0894a; --hue-ink: #f5a06c; }
@@ -214,22 +263,29 @@ svg.lucide { stroke-width: 1.5; }
 .dark .hue-green  { --hue: #4cc08a; --hue-ink: #6fd0a2; }
 .dark .hue-gold   { --hue: #e2ad45; --hue-ink: #ebc06a; }
 .dark .hue-plum   { --hue: #d585ca; --hue-ink: #e19fd8; }
+/* Any element with a hue-* class also gets softer mixes of its colour with the surface:
+   soft (10%) for tile backgrounds, tint (5%) for large areas, line (22%) for borders. color-mix keeps them correct in both themes. */
 [class*='hue-'] { --hue-soft: color-mix(in srgb, var(--hue) 10%, var(--surface)); --hue-tint: color-mix(in srgb, var(--hue) 5%, var(--surface)); --hue-line: color-mix(in srgb, var(--hue) 22%, var(--border)); }
+/* Helpers that read the current hue: coloured text, soft background, and the icon tile used in the sidebar and banners. */
 .text-hue { color: var(--hue-ink); }
 .bg-hue-soft { background: var(--hue-soft); }
 .tile { display: grid; place-items: center; flex-shrink: 0; border-radius: 8px; background: var(--hue-soft); color: var(--hue-ink); }
 
 /* Branded night-blue panel (home hero). */
+/* White text on night blue. Titles inside must be white too, overriding the normal heading colour. */
 .night { background: var(--night); color: #fff; }
 .night h1, .night h2 { color: #fff; }
 
 
 /* Toasts rise in and fade out (the 'leave' class is set 150ms before removal). */
+/* @starting-style sets where the entrance transition starts (invisible, 8px lower) when the toast first appears. */
 .toast { transition: opacity .15s var(--ease-out), transform .15s var(--ease-out); }
 @starting-style { .toast { opacity: 0; transform: translateY(8px); } }
 .toast-leave { opacity: 0; transform: translateY(4px); }
 
 /* Sidebar rows: quiet hover, the active page sits on a raised white pill. */
+/* Hover: 5% of the text colour on a transparent background, so it works in light and dark. */
 .nav-row:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
 .nav-on { background: var(--surface); box-shadow: 0 1px 2px rgb(15 27 38 / .06), 0 0 0 1px var(--border); }
+/* In dark mode the active pill gets a faint top highlight instead of a shadow. */
 .dark .nav-on { box-shadow: 0 0 0 1px var(--border), inset 0 1px 0 rgb(255 255 255 / .04); }

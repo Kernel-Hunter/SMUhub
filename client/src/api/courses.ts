@@ -1,5 +1,13 @@
+/**
+ * The fixed list of SMU courses known to the app.
+ *
+ * Where it fits: pages -> api client -> server. client.ts uses it to check a question's course before
+ * sending it, and pages use it to fill course pickers without waiting for the network.
+ */
 // Course catalogue: code, name, department. Keep in sync with COURSES in server/src/lib/courses.ts
 // until courses get their own collection. Used for instant checks; counts come from GET /api/courses.
+// Each row is a tuple [code, name, department]. "as const" keeps the exact strings, so TypeScript
+// knows every course code, and makes the list read-only.
 export const COURSES = [
   ['CS101', 'Introduction to Programming', 'Computer Science'],
   ['CS201', 'Data Structures', 'Computer Science'],

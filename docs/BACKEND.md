@@ -6,7 +6,7 @@
 
 Students sign in with their SMU email and a password. Code: `server/src/routes/auth.ts`, `server/src/middleware/requireAuth.ts`.
 
-- `POST /api/auth/login {email, password}`: email is trimmed and lowercased; its domain must be in `ALLOWED_EMAIL_DOMAINS` (403 otherwise). Bad email or password both answer 401 "Wrong email or password." Failed attempts are rate limited per IP.
+- `POST /api/auth/login {email, password}`: email is trimmed and lowercased; its domain must be in `ALLOWED_EMAIL_DOMAINS` (403 otherwise). Bad email or password both answer 401 "Wrong email or password." Failed attempts are rate limited per IP and email (`LOGIN_RATE_LIMIT`), with a second per-IP cap at ten times that.
 - On success the server sets `smuhub_session`: a JWT (HS256, `JWT_SECRET`) holding only the user id, in an `HttpOnly; SameSite=Lax` cookie, `Secure` in production, expiring after `SESSION_DAYS`.
 - `POST /api/auth/logout` clears the cookie (204). `GET /api/auth/me` returns `{ user }` or 401.
 - `requireAuth` guards every protected route: valid token, user still exists, email domain still allowed. It sets `req.user`.
@@ -73,4 +73,4 @@ In-app only (US-23), no email or push. Code: `server/src/lib/notify.ts`, `server
 - `PATCH /api/resources/:id` edits a file's details (title, description, course, type, semester, year) with the upload rules, for the uploader or an admin (403 otherwise). The file cannot be replaced: a new file is a new upload, so the SHA-256 and XP rules hold. Counters, ratings, `verified` and XP stay.
 - Rate limits: 5 threads per hour, 8 replies per 10 minutes, 10 rental listings per student.
 - No money moves through the platform. Rentals only connect students.
-- Announcements (`/api/announcements`, `server/src/routes/announcements.ts`): title 5 to 120, message 10 to 2000, optional course and end date; 3 per student per 24 hours; only an admin can pin; the author or an admin deletes; expired ones are hidden; no XP.
+- Announcements (`/api/announcements`, `server/src/routes/announcements.ts`): title 5 to 120, message 10 to 2000, optional course and end date; 3 per student per 24 hours; only an admin or an alumni can pin; the author or an admin deletes; expired ones are hidden; no XP.

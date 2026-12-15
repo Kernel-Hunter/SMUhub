@@ -76,7 +76,7 @@ Copy `server/.env.example` to `server/.env`. The server validates these values a
 | `CLIENT_URL` | no | `http://localhost:5173` | Origin of the web app, used for CORS with credentials |
 | `PORT` | no | `4000` | API port |
 | `SESSION_DAYS` | no | `7` | How long a login lasts (max 30) |
-| `LOGIN_RATE_LIMIT` | no | `10` | Failed login attempts allowed per IP per 15 minutes |
+| `LOGIN_RATE_LIMIT` | no | `10` | Failed login attempts allowed per IP and email per 15 minutes (each IP also has a cap of ten times this) |
 | `AUTH_RATE_LIMIT` | no | `50` | Sign-up, resend, forgot, verify and reset requests per IP per 15 minutes |
 | `SMTP_URL` and `MAIL_FROM` | in production | | Mail server for sign-up and reset codes, e.g. `smtp://user:pass@smtp.example.com:587` and `SMUhub <no-reply@smu.tn>`. Without them, development prints codes in the API console and production refuses sign-ups. |
 | `TRUST_PROXY` | behind a proxy | `0` | Number of proxies in front of the API (usually `1` on a hosting platform), so rate limits see real student IPs |
@@ -137,7 +137,7 @@ Everything else needs a session. Each router lives in `server/src/routes/`:
 | `/api/questions` | Q&A: ask, answer, vote, accept |
 | `/api/voice` | Campus Voice: post (optionally anonymous), reply, vote |
 | `/api/events` | Calendar: list, add, join or leave |
-| `/api/announcements` | Short notices: list (`?course=`), post, delete your own (admins can pin and delete any) |
+| `/api/announcements` | Short notices: list (`?course=`), post, delete your own (admins and alumni can pin, admins can delete any) |
 | `/api/rentals` | List items, request, accept or decline, mark returned |
 | `/api/notifications` | Your notifications: newest 30 with the unread count (`GET`), mark read (`POST /read { ids? }`, all when no ids), dismiss one (`DELETE /:id`) |
 

@@ -1,3 +1,12 @@
+/*
+ * scripts/seed.ts: fills a development database with two test students and demo content (questions, Campus Voice
+ * posts, events, announcements, rentals and library files), so every page has something to show.
+ *
+ * How it runs: "npm run seed" runs this file once from the command line. It is not part of the API: no HTTP request
+ * ever reaches it. It uses the same config (config/env.ts), database connection (db.ts), models and lib helpers as
+ * the server, and pays XP through the real award() so the leaderboard follows the same anti-gaming rules.
+ * Every step is idempotent: running it twice gives the same result, it never creates duplicates.
+ */
 /**
  * Adds test students so login can be tried before sign-up (US-01) exists.
  * Safe to run several times: users are matched by email (unique index) and updated in place,
@@ -8,7 +17,9 @@
  * helpful by the other student, paid through award() as well. They are matched by SHA-256, so re-running adds nothing.
  *   npm run seed
  */
+// Loads server/.env into process.env (MONGODB_URI, SEED_PASSWORD...).
 import 'dotenv/config'
+// Same configuration check, database connection, models and helpers as the API server.
 import { loadConfig } from '../config/env.js'
 import { connectDb, disconnectDb } from '../db.js'
 import { User } from '../models/User.js'
@@ -25,20 +36,25 @@ import { Download, Rating, Resource } from '../models/Resource.js'
 import { checkFile, safeFileName, saveFile, sha256 } from '../lib/files.js'
 import { makePdf, makePng } from './sampleFiles.js'
 
+// The demo password comes from the environment so no real-looking password is committed to the repository.
 /** Reads the test password from SEED_PASSWORD (server/.env). Never hard-coded in the repo. */
 function seedPassword(): string {
+  // Read and trim the value; ?. avoids a crash when the variable is missing.
   const value = process.env.SEED_PASSWORD?.trim()
   if (!value) throw new Error('SEED_PASSWORD is missing: add it to server/.env (see .env.example)')
   if (value.length < 8 || value.length > 128) throw new Error('SEED_PASSWORD must be 8 to 128 characters long')
   return value
 }
 
+// The two demo accounts. Their domains must be listed in ALLOWED_EMAIL_DOMAINS or they cannot log in.
 const TEST_STUDENTS = [
   { email: 'yasmine.trabelsi@medtech.tn', firstName: 'Yasmine', lastName: 'Trabelsi', major: 'Software Engineering', year: 3 },
   { email: 'ahmed.benali@msb.tn', firstName: 'Ahmed', lastName: 'Ben Ali', major: 'Business Analytics', year: 2 },
 ]
 
+// Short names for the two emails, used to say who wrote each demo item.
 const Y = 'yasmine.trabelsi@medtech.tn', A = 'ahmed.benali@msb.tn'
+// One hour in milliseconds; demo dates are written as "N hours ago".
 const HOUR = 3_600_000
 
 /** Demo Q&A so the Questions page is not empty on a fresh database. Matched by title, so re-running resets them. */
@@ -142,35 +158,48 @@ const DEMO_RESOURCES = [
     file: () => makePng([107, 143, 94], 'SMUhub demo file: the marketing mix, product, price, place and promotion.') },
 ]
 
+// Runs every seeding step in order, then closes the database connection.
 async function main() {
+  // Validate the environment and the seed password before touching the database.
   const config = loadConfig()
   const password = seedPassword()
   await connectDb(config.mongoUri)
   await User.syncIndexes() // makes sure the unique index on email exists
   await Ledger.syncIndexes() // unique refKey: one event pays once
+  // Hash the password once with bcrypt (slow on purpose) and reuse the hash for both students.
   const passwordHash = await hashPassword(password)
+  // Create or update each test student.
   for (const s of TEST_STUDENTS) {
+    // Warn early if the domain is not allowed: requireAuth would refuse this account.
     if (!isAllowedDomain(s.email, config.allowedDomains)) {
       console.warn(`! ${s.email} is not in ALLOWED_EMAIL_DOMAINS, it will be refused at login`)
     }
+    // upsert by email: update the student if they exist, create them otherwise. emailVerified so they can log in at once.
     const res = await User.updateOne({ email: s.email }, { $set: { ...s, passwordHash, emailVerified: true } }, { upsert: true })
     console.log(`${res.upsertedCount ? '+ created' : '✓ updated'} ${s.email}`)
   }
   console.log(`Seeded ${TEST_STUDENTS.length} students. Password for all: the SEED_PASSWORD value in server/.env`)
 
+  // Map from email to user id, to turn the Y and A markers into real ids.
   const ids = new Map((await User.find({ email: { $in: [Y, A] } })).map((u) => [u.email, u._id]))
+  // XP newly paid in this step (0 on a re-run, because the refKeys already exist).
   let xp = 0
   for (const q of DEMO_QUESTIONS) {
+    // The author of the question and the other student (who upvotes it).
     const author = ids.get(q.author)!
     const other = ids.get(q.author === Y ? A : Y)!
+    // The question's creation date, backdated.
     const at = new Date(Date.now() - q.hoursAgo * HOUR)
+    // Re-running: find the existing question by title and delete its replies, so they can be recreated cleanly.
     const existing = await Thread.findOne({ kind: 'question', title: q.title })
     if (existing) await Reply.deleteMany({ thread: existing._id })
     // The other student upvotes it, so nobody votes on their own post.
     const fields = { kind: 'question' as const, title: q.title, body: q.body, courseCode: q.courseCode, author, voters: [other], votes: 1, replyCount: q.replies.length, solved: q.solved, createdAt: at }
+    // Update the existing question (timestamps: false keeps our backdated dates) or create a new one.
     const thread = existing
       ? await Thread.findByIdAndUpdate(existing._id, fields, { new: true, timestamps: false })
       : await Thread.create(fields)
+    // Recreate the replies with backdated dates.
     for (const r of q.replies) {
       await Reply.create({ thread: thread!._id, body: r.body, author: ids.get(r.author)!, accepted: r.accepted, createdAt: new Date(Date.now() - r.hoursAgo * HOUR) })
     }
@@ -201,21 +230,27 @@ async function main() {
       await Reply.create({ thread: thread!._id, body: r.body, author: ids.get(r.author)!, anonymous: r.anonymous, createdAt: new Date(Date.now() - r.hoursAgo * HOUR) })
     }
     // Same refKey as a vote from the page (routes/voice.ts), keyed on the stable thread id.
+    // Like the live vote route, only named posts earn XP: an anonymous post pays nothing, so the XP history cannot reveal its author.
     if (!v.anonymous) xp += await award({ user: author, actor: other, kind: 'voice_upvoted', points: XP_RULES.points.voiceUp, refKey: `tv:${other}:${thread!._id}`, label: 'Post upvoted', at: new Date(at.getTime() + HOUR) })
   }
   console.log(`Seeded ${DEMO_VOICE.length} Campus Voice posts (${xp} XP newly awarded).`)
 
+  // Events: recompute dates from today so the calendar always shows upcoming entries.
   for (const e of DEMO_EVENTS) {
     const startsAt = new Date(Date.now() + e.inDays * 24 * HOUR)
+    // Set the time of day (for example 17:00), local time.
     startsAt.setHours(e.hour, 0, 0, 0)
     const author = ids.get(e.author)!
     // The author goes, like when an event is created from the page; the other student can join it.
+    // upsert by title: update the event if it exists, create it otherwise.
     await Event.updateOne({ title: e.title }, { $set: { title: e.title, kind: e.kind, startsAt, location: e.location, courseCode: e.courseCode, description: e.description, author, goers: [author], going: 1 } }, { upsert: true })
   }
   console.log(`Seeded ${DEMO_EVENTS.length} demo events.`)
 
+  // Announcements: remove the seed-only fields (author email, hoursAgo, expiresInDays) and keep the rest.
   for (const a of DEMO_ANNOUNCEMENTS) {
     const { author, hoursAgo, expiresInDays, ...fields } = a
+    // Each announcement expires some days from now, so it stays visible after seeding.
     const expiresAt = new Date(Date.now() + expiresInDays * 24 * HOUR)
     await Announcement.updateOne({ title: a.title }, { $set: { ...fields, author: ids.get(author)!, pinned: false, expiresAt } }, { upsert: true })
     // Mongoose keeps createdAt immutable, so the backdate goes through the raw collection.
@@ -223,6 +258,7 @@ async function main() {
   }
   console.log(`Seeded ${DEMO_ANNOUNCEMENTS.length} demo announcements.`)
 
+  // Rentals: reset each demo item to available and delete its old requests.
   for (const r of DEMO_RENTALS) {
     const { owner, ...fields } = r
     const existing = await RentalItem.findOne({ title: r.title })
@@ -231,15 +267,22 @@ async function main() {
   }
   console.log(`Seeded ${DEMO_RENTALS.length} demo rental items.`)
 
+  // Make sure the unique indexes exist (sha256, one download and one rating per student) before relying on them.
   await Promise.all([Resource.syncIndexes(), Download.syncIndexes(), Rating.syncIndexes()])
+  // XP newly paid for library files.
   let fileXp = 0
   for (const d of DEMO_RESOURCES) {
+    // Build the file bytes in memory (scripts/sampleFiles.ts).
     const buf = d.file()
+    // Same checks as a real upload (size, extension, real type), so a broken demo file is caught here.
     const check = checkFile(buf, d.name)
     if (!check.ok) throw new Error(`Demo file ${d.name} is invalid: ${check.error}`)
+    // Who uploaded the file and who rates it.
     const uploader = ids.get(d.uploader)!, other = ids.get(d.uploader === Y ? A : Y)!
+    // The file's fingerprint: a demo file is found again by its hash on a re-run.
     const hash = sha256(buf)
     const at = new Date(Date.now() - d.hoursAgo * HOUR)
+    // Not stored yet: store the bytes in GridFS and create the Resource, like POST /api/resources does.
     let r = await Resource.findOne({ sha256: hash })
     if (!r) {
       const fileName = safeFileName(d.name, check.ext, d.title)
@@ -249,16 +292,20 @@ async function main() {
     // The other student downloads it and rates it helpful. Counters are recomputed from the records, so re-runs stay exact.
     await Download.updateOne({ resource: r._id, user: other }, { $setOnInsert: { createdAt: new Date(at.getTime() + HOUR) } }, { upsert: true })
     await Rating.updateOne({ resource: r._id, user: other }, { $setOnInsert: { createdAt: new Date(at.getTime() + 2 * HOUR) } }, { upsert: true })
+    // Recount downloads (not counting the uploader) and ratings from the records.
     const [downloads, helpful] = await Promise.all([Download.countDocuments({ resource: r._id, user: { $ne: r.uploader } }), Rating.countDocuments({ resource: r._id })])
     await Resource.updateOne({ _id: r._id }, { downloads, helpful })
+    // Pay the uploader for the helpful rating, with the same rules as a live rating.
     const pts = await award({ user: r.uploader, actor: other, kind: 'resource_helpful', points: XP_RULES.points.helpful, refKey: `helpful:${other}:${r._id}`, label: `Helpful: ${r.title}`, at: new Date(at.getTime() + 2 * HOUR) })
     if (pts > 0) await Rating.updateOne({ resource: r._id, user: other }, { paid: true }) // counts toward verification, like a live rating
     fileXp += pts
   }
   console.log(`Seeded ${DEMO_RESOURCES.length} demo library files (${fileXp} XP newly awarded).`)
+  // Close the connection so the process can exit.
   await disconnectDb()
 }
 
+// On any error: print the message, try to close the database connection (ignoring errors there), and exit with code 1.
 main().catch(async (err) => {
   console.error(err instanceof Error ? err.message : err)
   await disconnectDb().catch(() => {})
