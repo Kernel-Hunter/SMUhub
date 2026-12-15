@@ -30,12 +30,12 @@ const block = (s: string) => s.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').tri
 
 // The name comes from the account and is read-only here: an unknown key like `name` is dropped, not saved.
 // Body of PATCH /api/me. Every field is optional: only the ones sent are changed.
-// - major: up to 200 characters arrive, are cleaned to one line, then must be 40 characters or fewer.
+// - major: up to 200 characters arrive, are cleaned to one line, then must be 60 characters or fewer (the same limit as sign-up and models/User.ts).
 // - year: a whole number from 1 to 6.
 // - bio: cleaned like a text block, then at most 240 characters (the same max as the User model).
 // - courses: at most 12 course codes, each upper-cased and checked against the catalogue.
 const updateMe = z.object({
-  major: z.string().max(200).transform(oneLine).pipe(z.string().max(40)).optional(),
+  major: z.string().max(200).transform(oneLine).pipe(z.string().max(60)).optional(),
   year: z.number().int().min(1).max(6).optional(),
   bio: z.string().max(2000).transform(block).pipe(z.string().max(240)).optional(),
   courses: z.array(z.string().trim().toUpperCase().refine(isCourseCode)).max(12).optional(),
@@ -74,7 +74,7 @@ export function meRouter() {
     // Validate the body. Unknown keys (like email, role or xp) are not in the schema, so zod drops them: they can never be changed here.
     const parsed = updateMe.safeParse(req.body)
     if (!parsed.success) {
-      throw new HttpError(400, 'invalid_input', 'Invalid profile: major (40 characters max), year from 1 to 6, bio (240 characters max) and at most 12 existing courses.')
+      throw new HttpError(400, 'invalid_input', 'Invalid profile: major (60 characters max), year from 1 to 6, bio (240 characters max) and at most 12 existing courses.')
     }
     const p = parsed.data
     // The signed-in student's own document, loaded by requireAuth.

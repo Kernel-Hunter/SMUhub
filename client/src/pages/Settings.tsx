@@ -87,8 +87,8 @@ export default function Settings() {
             <div className="flex items-center gap-4"><Avatar user={me ?? null} size={52} /><div><p className="text-base font-medium">Profile</p><p className="text-xs text-muted">Shown on your uploads, answers and public posts.</p></div></div>
             {/* Display name, read-only: it comes from the SMU account, and api.me.update does not send it. */}
             <Field label="Display name" hint="Comes from your SMU account. It cannot be changed here."><input className="field" readOnly value={f.name} /></Field>
-            {/* Major (required, 40 characters max) and year (1 to 6). +e.target.value turns the text into a number. */}
-            <div className="grid gap-4 sm:grid-cols-2"><Field label="Major"><input className="field" required maxLength={40} value={f.major} onChange={(e) => setF({ ...f, major: e.target.value })} /></Field><Field label="Year"><select className="field" value={f.year} onChange={(e) => setF({ ...f, year: +e.target.value })}>{[1, 2, 3, 4, 5, 6].map((y) => <option key={y} value={y}>Year {y}</option>)}</select></Field></div>
+            {/* Major (required, 60 characters max) and year (1 to 6). +e.target.value turns the text into a number. */}
+            <div className="grid gap-4 sm:grid-cols-2"><Field label="Major"><input className="field" required maxLength={60} value={f.major} onChange={(e) => setF({ ...f, major: e.target.value })} /></Field><Field label="Year"><select className="field" value={f.year} onChange={(e) => setF({ ...f, year: +e.target.value })}>{[1, 2, 3, 4, 5, 6].map((y) => <option key={y} value={y}>Year {y}</option>)}</select></Field></div>
             {/* Bio, 240 characters max (the API client also trims it to 240). */}
             <Field label="Bio"><textarea className="field min-h-24" maxLength={240} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} placeholder="What you study, what you can help with" /></Field>
             {/* Save button, disabled while saving so the form is not sent twice. */}

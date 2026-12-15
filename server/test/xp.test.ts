@@ -233,7 +233,7 @@ describe('PATCH /api/me', () => {
   })
 
   it('rejects invalid input', async () => {
-    const bad = [{ year: 7 }, { year: 0 }, { year: 2.5 }, { year: '3' }, { major: 'x'.repeat(41) }, { bio: 'x'.repeat(241) },
+    const bad = [{ year: 7 }, { year: 0 }, { year: 2.5 }, { year: '3' }, { major: 'x'.repeat(61) }, { bio: 'x'.repeat(241) },
       { courses: ['FAKE999'] }, { courses: 'CS224' }, { courses: Array.from({ length: 13 }, () => 'CS224') }]
     for (const body of bad) {
       const res = await as(lina).patch('/api/me', body)

@@ -11,8 +11,6 @@ One repository, two apps:
 
 ## Status
 
-| Area | State |
-| --- | --- |
 Every feature runs on the real API and the shared MongoDB database. The client keeps no data of its own.
 
 | Area | State |
@@ -146,7 +144,7 @@ Everything else needs a session. Each router lives in `server/src/routes/`:
 ### How authentication works
 
 - Passwords are hashed with bcrypt (12 rounds). An unknown email takes as long to reject as a wrong password, and both get the same message, so the API does not reveal which accounts exist.
-- On login the server sets `smuhub_session`: a signed JWT (HS256, `JWT_SECRET`) holding only the user id, in an `HttpOnly; SameSite=Lax` cookie, `Secure` in production, expiring after `SESSION_DAYS`. JavaScript in the page cannot read it.
+- On login the server sets `smuhub_session`: a signed JWT (HS256, `JWT_SECRET`) holding the user id and token version, in an `HttpOnly; SameSite=Lax` cookie, `Secure` in production, expiring after `SESSION_DAYS`. JavaScript in the page cannot read it.
 - `requireAuth` checks the token, reloads the user from the database and re-checks the email domain on every request. Removing a domain from `ALLOWED_EMAIL_DOMAINS` locks its users out immediately.
 - Also in place: `helmet` security headers, CORS limited to `CLIENT_URL`, JSON bodies capped at 10 KB, input validation with Zod.
 - Known limit: logging out clears the cookie on that device only. A password reset ends every session.
@@ -156,21 +154,19 @@ Everything else needs a session. Each router lives in `server/src/routes/`:
 Every route that serves student data must sit behind `requireAuth`; the client-side redirect is not a security check.
 
 ```ts
-// server/src/routes/resources.ts
+// server/src/routes/bookmarks.ts
 import { Router } from 'express'
-import { requireAuth } from '../middleware/requireAuth.js'
 
-export function resourcesRouter() {
+export function bookmarksRouter() {
   const router = Router()
-  router.use(requireAuth)                     // every route below needs a signed-in SMU student
   router.get('/', async (req, res) => {
-    // req.user is the signed-in student
+    // req.user is the signed-in student (requireAuth ran first, see app.ts)
   })
   return router
 }
 
-// server/src/app.ts
-app.use('/api/resources', resourcesRouter())
+// server/src/app.ts: mount it behind requireAuth, like every protected router
+app.use('/api/bookmarks', requireAuth, bookmarksRouter())
 ```
 
 ## Scripts
@@ -247,7 +243,7 @@ Limits to know before scaling past one instance: XP awards and upload limits are
 | `Can't resolve '@fontsource-variable/ibm-plex-sans'` (or another package) after `git pull` | Dependencies changed. Run `pnpm install` in `client/` (or `npm install` in `server/`). |
 | The API stops with `Invalid server configuration` | A variable in `server/.env` is missing or wrong; the message names it. |
 | Login always says "Wrong email or password." | Run `npm run seed`, and check that the API's `MONGODB_URI` points at the database you seeded. Restart `npm run dev` after editing `.env`. |
-| `Port 4000 (or 5173) is already in use` | Another copy is still running. Stop it or change `PORT` / the Vite port. |
+| `SMUhub API could not start on port 4000` (or Vite picks another port than 5173) | Another copy is still running. Stop it or change `PORT` / the Vite port. |
 | `db already exists with different case` | See the note in [Database](#database). |
 
 ## Working together

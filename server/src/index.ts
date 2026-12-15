@@ -24,7 +24,13 @@ async function main() {
   await connectDb(config.mongoUri)
   const app = createApp(config)
   // Start listening for HTTP requests on the configured port.
-  app.listen(config.port, () => {
+  // Express 5 passes a start-up error (for example "port already in use") to this callback instead of throwing,
+  // so we check it: otherwise a second API would print "listening" while the old one keeps answering.
+  app.listen(config.port, (err?: Error) => {
+    if (err) {
+      console.error(`SMUhub API could not start on port ${config.port}: ${err.message}`)
+      process.exit(1)
+    }
     console.log(`SMUhub API listening on http://localhost:${config.port} (${config.env})`)
   })
 }

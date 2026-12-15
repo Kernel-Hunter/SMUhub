@@ -34,7 +34,7 @@ const schema = z.object({
   ALLOWED_EMAIL_DOMAINS: z.string().min(1, 'ALLOWED_EMAIL_DOMAINS is required'),
   // Address of the front end. Used for CORS and for the CSRF Origin check in app.ts.
   CLIENT_URL: z.url().default('http://localhost:5173'),
-  // Max login attempts per IP per 15 minutes (slows down password guessing).
+  // Max failed login attempts per IP and email per 15 minutes (slows down password guessing). Each IP also has a cap of ten times this.
   LOGIN_RATE_LIMIT: z.coerce.number().int().positive().default(10),
   // Max sign-up, resend, forgot, verify and reset requests per IP per 15 minutes (stops spam and code guessing).
   AUTH_RATE_LIMIT: z.coerce.number().int().positive().default(50),

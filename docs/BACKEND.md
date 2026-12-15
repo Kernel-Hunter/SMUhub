@@ -7,7 +7,7 @@
 Students sign in with their SMU email and a password. Code: `server/src/routes/auth.ts`, `server/src/middleware/requireAuth.ts`.
 
 - `POST /api/auth/login {email, password}`: email is trimmed and lowercased; its domain must be in `ALLOWED_EMAIL_DOMAINS` (403 otherwise). Bad email or password both answer 401 "Wrong email or password." Failed attempts are rate limited per IP and email (`LOGIN_RATE_LIMIT`), with a second per-IP cap at ten times that.
-- On success the server sets `smuhub_session`: a JWT (HS256, `JWT_SECRET`) holding only the user id, in an `HttpOnly; SameSite=Lax` cookie, `Secure` in production, expiring after `SESSION_DAYS`.
+- On success the server sets `smuhub_session`: a JWT (HS256, `JWT_SECRET`) holding the user id and token version (`tv`), in an `HttpOnly; SameSite=Lax` cookie, `Secure` in production, expiring after `SESSION_DAYS`.
 - `POST /api/auth/logout` clears the cookie (204). `GET /api/auth/me` returns `{ user }` or 401.
 - `requireAuth` guards every protected route: valid token, user still exists, email domain still allowed. It sets `req.user`.
 - Passwords are stored as bcrypt hashes (12 rounds) in `users.passwordHash`, never returned by the API.
@@ -23,7 +23,7 @@ Code: `server/src/routes/auth.ts`, `server/src/lib/codes.ts`, `server/src/lib/ma
 - `POST /api/auth/reset {email, code, password}` sets the password, ends every other session, starts a new one and returns `{user}`.
 - Login refuses an unverified account with 403 `email_not_verified`, only after the password matched.
 - Codes: `crypto.randomInt`, stored as an HMAC-SHA256 (key `JWT_SECRET`, bound to purpose and email), valid 15 minutes, one active code per email and purpose, at most one mail per minute per email and purpose, single use.
-- Mail: `SMTP_URL` + `MAIL_FROM` send through nodemailer. Without them, development prints `[mail] code for x@medtech.tn: 123456` in the server console, and production answers 503 `mail_unavailable` on register, resend and forgot.
+- Mail: `SMTP_URL` + `MAIL_FROM` send through nodemailer. Without them, development prints `[mail] code for x@medtech.tn: 123456 (signup)` in the server console, and production answers 503 `mail_unavailable` on register, resend and forgot.
 - `AUTH_RATE_LIMIT` (default 50 per 15 minutes per IP, generous because a whole campus can share one IP) caps register/resend/forgot (every request) and verify/reset (failures only), each group separately.
 - `users.emailVerified` has no default: accounts created before sign-up existed have no field and count as verified. `npm run seed` sets it to true.
 
@@ -31,7 +31,7 @@ Sessions: the JWT carries the user's `tokenVersion` (claim `tv`, missing = 0). `
 
 ## Leaderboard integrity rules
 
-Constants live in `client/src/api/rules.ts`.
+The server owns the constants (`XP_RULES` in `server/src/lib/xp.ts`, `FILE_RULES` in `server/src/lib/files.ts`); `client/src/api/rules.ts` copies them for the UI.
 
 - Points are computed on the server only. The client never sends a score.
 - XP lives in an append-only ledger. Block UPDATE and DELETE with a DB trigger or permissions. Corrections are compensating rows (see `resources.remove`).
