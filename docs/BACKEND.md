@@ -8,7 +8,7 @@ Students sign in with their SMU email and a password. Code: `server/src/routes/a
 
 - `POST /api/auth/login {email, password}`: email is trimmed and lowercased; its domain must be in `ALLOWED_EMAIL_DOMAINS` (403 otherwise). Bad email or password both answer 401 "Wrong email or password." Failed attempts are rate limited per IP and email (`LOGIN_RATE_LIMIT`), with a second per-IP cap at ten times that.
 - On success the server sets `smuhub_session`: a JWT (HS256, `JWT_SECRET`) holding the user id and token version (`tv`), in an `HttpOnly; SameSite=Lax` cookie, `Secure` in production, expiring after `SESSION_DAYS`.
-- `POST /api/auth/logout` clears the cookie (204). `GET /api/auth/me` returns `{ user }` or 401.
+- `POST /api/auth/logout` raises the student's `tokenVersion` (every older token stops working) and clears the cookie (204). `GET /api/auth/me` returns `{ user }` or 401.
 - `requireAuth` guards every protected route: valid token, user still exists, email domain still allowed. It sets `req.user`.
 - Passwords are stored as bcrypt hashes (12 rounds) in `users.passwordHash`, never returned by the API.
 
@@ -27,7 +27,7 @@ Code: `server/src/routes/auth.ts`, `server/src/lib/codes.ts`, `server/src/lib/ma
 - `AUTH_RATE_LIMIT` (default 50 per 15 minutes per IP, generous because a whole campus can share one IP) caps register/resend/forgot (every request) and verify/reset (failures only), each group separately.
 - `users.emailVerified` has no default: accounts created before sign-up existed have no field and count as verified. `npm run seed` sets it to true.
 
-Sessions: the JWT carries the user's `tokenVersion` (claim `tv`, missing = 0). `requireAuth` refuses a token whose version differs from the user's, and a password reset increments it, so every older session ends at once. Logout still only clears the cookie on the current device.
+Sessions: the JWT carries the user's `tokenVersion` (claim `tv`, missing = 0). `requireAuth` refuses a token whose version differs from the user's, and a password reset or a logout increments it, so every older session ends at once, on every device.
 
 ## Leaderboard integrity rules
 

@@ -18,13 +18,13 @@ Read this section first. Then read the section for the area you own (section 21)
 
 Say this out loud until it sounds natural:
 
-> SMUhub is a private web app for SMU students. Only SMU email addresses can join, and each new account is confirmed with a 6-digit code sent by email. Students share course files, ask and answer questions, post feedback about campus life with or without their name, follow events and notices, and lend things to each other. You earn points only when other students find your work useful. Every rule runs on the server: file types are checked on the bytes, each point is a row in an append-only ledger that pays once, and daily and per-pair caps stop farming. The front end is React with TanStack Query. The back end is Express 5 with MongoDB. In production one Node server serves both. 218 automated API tests run against a real database.
+> SMUhub is a private web app for SMU students. Only SMU email addresses can join, and each new account is confirmed with a 6-digit code sent by email. Students share course files, ask and answer questions, post feedback about campus life with or without their name, follow events and notices, and lend things to each other. You earn points only when other students find your work useful. Every rule runs on the server: file types are checked on the bytes, each point is a row in an append-only ledger that pays once, and daily and per-pair caps stop farming. The front end is React with TanStack Query. The back end is Express 5 with MongoDB. In production one Node server serves both. 219 automated API tests run against a real database.
 
 ### 10 facts every member must know cold
 
 1. **One repository, two apps.** `client/` (React 19, Vite) and `server/` (Express 5, Mongoose, MongoDB). In production the API also serves the built client, so everything comes from one origin (`loadWebApp()` in `server/src/app.ts`).
 2. **SMU only.** Sign-up and login accept only the domains in `ALLOWED_EMAIL_DOMAINS`. `requireAuth` checks the domain again on every request. A 6-digit code confirms the inbox (`server/src/lib/codes.ts`).
-3. **Session.** A JWT (HS256) in the `smuhub_session` cookie: `httpOnly`, `SameSite=Lax`, and `Secure` in production. It lasts `SESSION_DAYS` (7 by default). A password reset raises `tokenVersion`, which ends every other session. Logout only clears the cookie in that browser (`server/src/lib/session.ts`).
+3. **Session.** A JWT (HS256) in the `smuhub_session` cookie: `httpOnly`, `SameSite=Lax`, and `Secure` in production. It lasts `SESSION_DAYS` (7 by default). A password reset or a logout raises `tokenVersion`, which ends the student's sessions on the server, so a copied cookie stops working too (`server/src/lib/session.ts`, `/logout` in `routes/auth.ts`).
 4. **Passwords.** bcrypt (the `bcryptjs` package) with cost 12. 10 to 128 characters, and not only digits (`server/src/lib/password.ts`).
 5. **Files.**
    - Types: pdf, docx, pptx, xlsx, png, jpg.
@@ -44,7 +44,7 @@ Say this out loud until it sounds natural:
    - Conditional atomic updates (votes, accepts, rental claims).
    - Unique and partial unique indexes.
    - `serialize()` queues "count then insert" per student inside one process.
-10. **Testing and limits.** 218 tests (`node:test` + `supertest`) run on a real MongoDB, and each test file that needs a database gets its own throwaway one. Known limits: some counters live in memory, so the app runs as one process; notifications use polling, not push; logout does not revoke the token (section 11).
+10. **Testing and limits.** 219 tests (`node:test` + `supertest`) run on a real MongoDB, and each test file that needs a database gets its own throwaway one. Known limits: some counters live in memory, so the app runs as one process; notifications use polling, not push; logout signs you out on every device (section 11).
 
 ### Run it locally in 5 commands
 
@@ -55,7 +55,7 @@ cd server && npm install && cp .env.example .env   # 1. then set JWT_SECRET and 
 npm run seed                                       # 2. two test students and demo content (local database only)
 npm run dev                                        # 3. API on http://localhost:4000
 cd client && pnpm install && pnpm dev              # 4. in a second terminal: web app on http://localhost:5173
-npm test                                           # 5. from the repository root: the 218 API tests
+npm test                                           # 5. from the repository root: the 219 API tests
 ```
 
 ---
@@ -386,7 +386,7 @@ Fields with `select: false`: `User.passwordHash` and `RentalItem.contact`.
 - `readSession()` accepts only HS256 and returns null for missing, forged or expired tokens.
 - `requireAuth` reloads the user on every request. A deleted user, a removed domain, a changed `tokenVersion` or an unverified email all give a 401 and clear the cookie.
 - Password reset (`/reset` in `routes/auth.ts`) runs `$inc: { tokenVersion: 1 }`, so every older token stops working at once.
-- Logout (`/logout`) only clears the cookie on that browser (section 11).
+- Logout (`/logout`) reads the session cookie, raises `tokenVersion` for that student, then clears the cookie. Every token signed before it stops working, including a copied one. Test: `auth.test.ts`, "revokes the token on the server, so a copied cookie stops working".
 
 ### Verification codes
 
@@ -642,7 +642,7 @@ How totals are computed:
 
 ### Server tests
 
-- 218 tests in `server/test/`, written with `node:test` and `supertest`.
+- 219 tests in `server/test/`, written with `node:test` and `supertest`.
 - Run from the repo root with `npm test`, which runs `npm --prefix server test`, which runs `tsx --test test/*.test.ts`.
 - Needs MongoDB running on `127.0.0.1:27017`.
 - Each file that needs a database connects to its own throwaway one (`smuhub_test` for `auth.test.ts`, `smuhub_test_*` for the others, for example `smuhub_test_signup`). `web.test.ts` needs none. Each file drops its database when it starts, and `dropTestDb()` in `server/test/db.ts` waits for index builds and then drops it again at the end.
@@ -655,7 +655,7 @@ How totals are computed:
 | `signup.test.ts` | 24 | Register, verify, resend, forgot, reset, plus addresses, password policy, burning codes after 5, parallel guesses, password needed to verify, 503 without SMTP, rate limits |
 | `xp.test.ts` | 23 | `award()` self-award, refKey once in parallel, daily cap window, pair and daily caps in parallel, 7-day pair window, `compensate()`, append-only ledger, Q&A points, `/api/me`, `PATCH /api/me`, leaderboard ranks and ties, public profile |
 | `voice.test.ts` | 19 | Posting, shared hourly limit, anonymity everywhere, no XP for anonymous posts, votes once and final, reply limits, question and voice ids not interchangeable |
-| `auth.test.ts` | 18 | Login, generic errors, domain check, rate limits per account and per IP, Secure flag in production, forged and expired tokens, deleted user, domain re-check, logout |
+| `auth.test.ts` | 19 | Login, generic errors, domain check, rate limits per account and per IP, Secure flag in production, forged and expired tokens, deleted user, domain re-check, logout |
 | `notifications.test.ts` | 18 | Every trigger, no self-notifications, anonymous replies, rental notices without contact, announcement fan-out, the API scoped to the owner, a failed notification not failing the action |
 | `rentals.test.ts` | 17 | Listing limit in parallel, self-request, dates, one open request in parallel, contact only for the accepted renter, one renter with parallel accepts, decline, return |
 | `questions.test.ts` | 15 | Asking, hourly limit in parallel, filters, votes once and in parallel, answers, accept rules |
@@ -746,7 +746,7 @@ Repository clean-up: `client/tsconfig.tsbuildinfo` is no longer tracked, and `.D
 
 ### Asked about directly
 
-- **Logout does not revoke the token.** `/api/auth/logout` clears the cookie on that browser. If someone copied the JWT before, it stays valid until it expires (`SESSION_DAYS`, default 7 days). The only server-side "log out everywhere" is a password reset, which increments `tokenVersion`. A real fix would be a per-session id in the database, or bumping `tokenVersion` on a "sign out everywhere" button.
+- **Logout signs you out everywhere.** Logout used to clear only the cookie, so a copied JWT stayed valid for up to 7 days. Since the final review, `/api/auth/logout` raises `tokenVersion`, which revokes every token of that student. The trade-off: signing out on your phone also signs you out on your laptop. Per-device logout would need a session id stored in the database and one more read on every request.
 - **The duplicate check is exact.** It compares SHA-256 of the bytes, so changing one byte (re-saving a PDF, adding a space) produces a new hash and the upload is accepted. Catching near-duplicates would need content fingerprinting, which we did not build.
 - **Re-registering an unverified email replaces the pending password.** This is by design: someone who mistyped their password before confirming can simply sign up again. The risk (a stranger re-registering your address) is closed because `/verify` also requires the password now on the account. Covered by `signup.test.ts`, "re-registering an unverified email updates it and mails a new code" and "needs the password chosen at sign-up, so re-registering an unconfirmed email cannot take it over".
 - **`TRUST_PROXY` must be set behind a reverse proxy.** With the default 0, Express sees the proxy's IP as `req.ip` for every request, so all users share one rate-limit bucket. A few failed logins could lock everyone out. On Render, Railway or Nginx set `TRUST_PROXY=1` (`server/src/config/env.ts`, used in `createApp()`).
@@ -828,7 +828,7 @@ Yes. `requireAuth` verifies the signature and expiry, loads the user, and checks
 `/reset` increments `tokenVersion` in the same update that sets the new hash. Older tokens carry the old `tv`, so `requireAuth` refuses them. Test: `signup.test.ts`, "resets the password, signs in, and ends older sessions".
 
 **12. What happens on logout?**
-The server clears the cookie (`endSession()`), and the client drops every cached query except auth (`switchUser(null)`). The token is not blacklisted, so a copied token works until it expires (section 11).
+The server reads the cookie, raises the student's `tokenVersion` so every older token is refused by `requireAuth`, and clears the cookie (`endSession()`). The client drops every cached query except auth (`switchUser(null)`). A copied token stops working at once. The cost is that logout ends the student's sessions on every device (section 11).
 
 **13. How do you store passwords?**
 bcrypt with 12 rounds and a salt per hash (`lib/password.ts`). We never store or log the plain password. The hash is `select: false` and removed by `toJSON`.
@@ -1001,7 +1001,7 @@ Each page is its own chunk, so the first load (the login page) downloads less Ja
 ### Testing and process
 
 **46. How did you test?**
-- 218 automated API tests (node:test + supertest) on a real MongoDB, one throwaway database per file, many with parallel requests to prove race safety.
+- 219 automated API tests (node:test + supertest) on a real MongoDB, one throwaway database per file, many with parallel requests to prove race safety.
 - Type checks on both apps.
 - A two-account Playwright walkthrough of the whole app before the demo.
 
@@ -1022,7 +1022,7 @@ Section 10.
 ### Limits and next steps
 
 **49. What are the main weaknesses today?**
-- Logout does not revoke the token.
+- Logout ends every device's session, not only this one.
 - In-memory caps and rate limits only work with one process.
 - Exact-hash duplicate detection.
 - No delete or edit for questions, posts, events and listings.
@@ -1032,7 +1032,7 @@ Section 10.
 Section 11.
 
 **50. What would you improve next?**
-- Server-side sessions (or a "sign out everywhere" that bumps `tokenVersion`).
+- Per-device sessions stored in the database, so logout can end one device only.
 - Move counters and rate limits to MongoDB or Redis so we can run several instances.
 - An admin and moderation screen: roles, removing posts, seeing anonymous authors with an audit log.
 - Edit and delete for questions, posts and listings.
@@ -1493,7 +1493,7 @@ Versions are the ranges written in `server/package.json`, `client/package.json` 
 | MongoDB | (server installed locally or Atlas) | Stores everything, including files | Documents fit our data; unique, partial and TTL indexes; atomic conditional updates; GridFS | PostgreSQL: would work too, with constraints and transactions; we used MongoDB's indexes and atomic updates for the same guarantees. |
 | Mongoose | `^9.12.3` | Schemas, validation, indexes, hooks (`server/src/models/`) | `select: false`, schema checks, and the pre-hooks that make the ledger append-only | The plain MongoDB driver or Prisma: we would rewrite validation and hooks by hand. |
 | zod | `^4.6.7` | Validates every body and query, and the `.env` (`config/env.ts`) | One schema gives both the check and the TypeScript type; unknown keys are dropped | Joi or express-validator: no inferred types. |
-| jsonwebtoken | `^9.0.3` | Signs and verifies the session JWT (`lib/session.ts`) | Stateless session, no session store | express-session with a store: real server-side logout, but one more collection to read on every request. A known trade-off (section 11). |
+| jsonwebtoken | `^9.0.3` | Signs and verifies the session JWT (`lib/session.ts`) | Stateless session, no session store | express-session with a store: per-device logout, but one more collection to read on every request. We revoke with `tokenVersion` instead (section 11). |
 | bcryptjs | `^3.0.3` | Password hashing, cost 12 (`lib/password.ts`) | Pure JavaScript, so no native build on any team laptop | Native `bcrypt` (faster) or Argon2 (memory-hard, stronger): both are fine choices; bcrypt at cost 12 is still an accepted standard. |
 | cookie-parser | `^1.4.7` | Fills `req.cookies` for `requireAuth` | Standard and tiny | Reading the `Cookie` header by hand. |
 | cors | `^2.8.6` | Allows only `CLIENT_URL`, with credentials | One line of config | Not needed when one origin serves everything (production); kept for setups where the client runs on another origin. |
@@ -1502,7 +1502,7 @@ Versions are the ranges written in `server/package.json`, `client/package.json` 
 | multer | `2.5.0` | Reads `multipart/form-data` uploads into memory with limits | We need the whole file in memory to check its bytes and hash it before saving | busboy or formidable directly: lower level, same result. |
 | nodemailer | `10.6.1` | Sends code emails over SMTP (`lib/mailer.ts`) | Works with any SMTP provider | A provider SDK (SendGrid, Mailgun): ties us to one company. |
 | dotenv | `^18.0.10` | Loads `server/.env` (`import 'dotenv/config'` in `index.ts` and `seed.ts`) | Works the same in every npm script | Node's built-in `--env-file` flag in recent Node versions: would also work. |
-| node:test + supertest | built in / `^7.3.2` | The 218 API tests, sending requests to `createApp()` without a port | No extra test framework; real HTTP behavior | Jest or Vitest: more features, more configuration for ES modules and TypeScript. |
+| node:test + supertest | built in / `^7.3.2` | The 219 API tests, sending requests to `createApp()` without a port | No extra test framework; real HTTP behavior | Jest or Vitest: more features, more configuration for ES modules and TypeScript. |
 
 ### Client
 
@@ -1736,7 +1736,7 @@ Seed only a local database. Check `MONGODB_URI` before you run it.
 **Before you push**, with MongoDB running locally:
 
 ```bash
-npm test                          # repository root: the 218 API tests
+npm test                          # repository root: the 219 API tests
 cd server && npm run typecheck    # server source and tests
 cd client && pnpm build           # type-checks the client, then builds it
 ```

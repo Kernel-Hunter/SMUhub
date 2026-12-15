@@ -194,4 +194,15 @@ describe('POST /api/auth/logout', () => {
   it('works even without a session', async () => {
     assert.equal((await request(app).post('/api/auth/logout')).status, 204)
   })
+
+  it('revokes the token on the server, so a copied cookie stops working', async () => {
+    const login = await request(app).post('/api/auth/login').send({ email: 'lina.haddad@medtech.tn', password: PASSWORD }).expect(200)
+    const copied = cookieOf(login).split(';')[0]
+    await request(app).get('/api/auth/me').set('Cookie', copied).expect(200)
+    await request(app).post('/api/auth/logout').set('Cookie', copied).expect(204)
+    assert.equal((await request(app).get('/api/auth/me').set('Cookie', copied)).status, 401)
+    // Signing in again gives a fresh session that works.
+    const again = await request(app).post('/api/auth/login').send({ email: 'lina.haddad@medtech.tn', password: PASSWORD }).expect(200)
+    await request(app).get('/api/auth/me').set('Cookie', cookieOf(again).split(';')[0]).expect(200)
+  })
 })

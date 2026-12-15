@@ -23,6 +23,7 @@ import { Router } from 'express'
 // client IP into a key (it groups IPv6 addresses by network, so one machine cannot dodge the limit by changing address).
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 // zod checks the shape of the request body (types, lengths, formats) before we use it.
+import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
 // Config: the settings read from environment variables (config/env.ts), e.g. rate limits and allowed domains.
 import type { Config } from '../config/env.js'
@@ -38,7 +39,7 @@ import { createMailer } from '../lib/mailer.js'
 // Password helpers: max length, policy check, bcrypt hash and compare, and a fake compare used to equalise timing.
 import { PASSWORD_MAX, burnPasswordCheck, checkPasswordPolicy, hashPassword, verifyPassword } from '../lib/password.js'
 // startSession sets the signed session cookie; endSession clears it.
-import { endSession, startSession } from '../lib/session.js'
+import { SESSION_COOKIE, endSession, readSession, startSession } from '../lib/session.js'
 // requireAuth: only lets the request through when the session cookie is valid; sets req.user.
 import { requireAuth } from '../middleware/requireAuth.js'
 // User model (MongoDB collection) and toPublicUser, the only user shape this file sends back (never the password hash).
@@ -347,9 +348,22 @@ export function authRouter(config: Config) {
     res.json({ user: toPublicUser(user) })
   })
 
-  // POST /api/auth/logout -> 204 No Content. Clears the session cookie.
+  // POST /api/auth/logout -> 204 No Content. Ends the session on the server and clears the cookie.
   // No requireAuth: logging out must always work, even with an expired cookie.
-  router.post('/logout', (_req, res) => {
+  router.post('/logout', async (req, res) => {
+    // If the cookie holds a valid session, add 1 to the student's tokenVersion. requireAuth then refuses every
+    // token signed with the old version, so a copied cookie stops working too. This signs the student out on
+    // every device, the same way a password reset does.
+    const session = readSession(req.cookies?.[SESSION_COOKIE], config)
+    if (session && isValidObjectId(session.userId)) {
+      try {
+        await User.updateOne({ _id: session.userId }, { $inc: { tokenVersion: 1 } })
+      } catch (err) {
+        // The cookie is still cleared below, so this device is signed out either way. Log it so the failure is visible.
+        console.error('logout: could not revoke the session', err)
+      }
+    }
+    // Remove the cookie from this browser.
     endSession(res, config)
     res.status(204).end()
   })

@@ -16,7 +16,7 @@ Every feature runs on the real API and the shared MongoDB database. The client k
 | Area | State |
 | --- | --- |
 | Sign-up, email code, password reset (US-01) | Done. SMU domains only, 6-digit code by mail (printed in the API console when no SMTP is set up in development). |
-| Sign in / sign out (US-02) | Done. bcrypt-hashed passwords, session in an HttpOnly cookie, a password reset ends every other session. |
+| Sign in / sign out (US-02) | Done. bcrypt-hashed passwords, session in an HttpOnly cookie, a password reset ends every other session, and logout revokes the token on the server. |
 | SMU-only access (US-03) | Done. Email domain checked at login and on every request by `requireAuth`. |
 | Course library | Done. Uploads stored in MongoDB (GridFS), type checked on the bytes, duplicates rejected, 5 uploads a day, verified after 3 helpful ratings. |
 | Q&A and Campus Voice | Done. One vote per student, no self-votes, accepted answers, anonymous posts that never reveal their author. |
@@ -118,7 +118,7 @@ Base URL `http://localhost:4000` (or `/api` through the Vite proxy). Errors alwa
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/health` | no | | `200 { ok: true }` |
 | `POST` | `/api/auth/login` | no | `{ email, password }` | `200 { user }` and sets the session cookie. `400` invalid input, `403` email domain not allowed, `401` "Wrong email or password.", `429` too many failed attempts |
-| `POST` | `/api/auth/logout` | no | | `204`, clears the session cookie |
+| `POST` | `/api/auth/logout` | no | | `204`, revokes the session on the server and clears the cookie |
 | `GET` | `/api/auth/me` | yes | | `200 { user }` or `401` |
 | `POST` | `/api/auth/register`, `/verify`, `/resend`, `/forgot`, `/reset` | no | see `docs/BACKEND.md` | sign-up with an email code, password reset |
 
@@ -147,7 +147,7 @@ Everything else needs a session. Each router lives in `server/src/routes/`:
 - On login the server sets `smuhub_session`: a signed JWT (HS256, `JWT_SECRET`) holding the user id and token version, in an `HttpOnly; SameSite=Lax` cookie, `Secure` in production, expiring after `SESSION_DAYS`. JavaScript in the page cannot read it.
 - `requireAuth` checks the token, reloads the user from the database and re-checks the email domain on every request. Removing a domain from `ALLOWED_EMAIL_DOMAINS` locks its users out immediately.
 - Also in place: `helmet` security headers, CORS limited to `CLIENT_URL`, JSON bodies capped at 10 KB, input validation with Zod.
-- Known limit: logging out clears the cookie on that device only. A password reset ends every session.
+- Logging out (or resetting the password) raises the token version, so every session of that student ends, on every device. A copied cookie stops working too.
 
 ### Protecting a new route
 
