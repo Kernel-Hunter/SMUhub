@@ -83,6 +83,67 @@ Questions and Campus Voice use **the same three components**, with a `kind="ques
 
 ---
 
+## 3b. How the files work together
+
+**Who talks to whom** (arrows mean "uses" or "calls"):
+
+```text
+                 main.tsx  (starts everything)
+                    |
+                 App.tsx  (which page for which URL?)
+          /         |          \
+   AuthContext    Shell       pages/*.tsx  (one per screen)
+   (who is        (frame:          |
+   signed in)     sidebar,         |   use shared pieces from components/ (ui, Cards, Calendar...)
+       \          bell, search)    |
+        \             |            |
+         +------------+------------+
+                      |
+            api/client.ts and api/auth.ts   (one function per server address)
+                      |
+                 api/http.ts   (the only file that sends requests)
+                      |
+          server on port 4000   (backend, server/ folder)
+```
+
+**The main files, one by one**
+
+| File | What it does | What it uses | Who it talks to |
+| --- | --- | --- | --- |
+| `main.tsx` | Starts the app and wraps it in providers: the cache, the toasts (small pop-up messages), the signed-in user and the router. | React, TanStack Query, React Router | Draws `App` |
+| `App.tsx` | Lists every URL and the page it shows. Shows only the login pages when you are signed out. Sends you to `/login` and back. | React Router (`Routes`, `Route`, `Navigate`), `lazy` to load pages on demand | Reads the user from `AuthContext`, puts signed-in pages inside `Shell` |
+| `auth/AuthContext.tsx` | Knows who is signed in, with their XP. Has `login`, `logout`, and shows a "+XP" message when XP goes up. | React context (shares one value with the whole app), TanStack Query | Calls `api/auth.ts` (`/api/auth/...`) and `api/client.ts` (`/api/me`); listens for the "signed out" event from `http.ts` |
+| `components/Shell.tsx` | The frame around every signed-in page: sidebar links, top bar, theme button, "New" menu, phone menu. | React Router links, lucide icons | Reads the user from `AuthContext`; contains `Palette` (search) and `Notifications` (bell) |
+| `components/Palette.tsx` | The Ctrl+K search box. | TanStack Query | Calls `api/client.ts` to search files and questions |
+| `components/Notifications.tsx` | The bell: unread count, list, mark as read. Checks for new ones every 15 seconds. | TanStack Query | Calls `api/client.ts` (`/api/notifications`) |
+| `pages/*.tsx` | One screen each: shows data and handles clicks. | `useQuery` to read, `useMutation` to change, shared pieces from `components/` | Calls `api/client.ts`; never calls `fetch` directly |
+| `components/ui.tsx` | Small shared pieces: toasts, avatars, loading skeletons, error boxes, vote button, form fields. | React | Used by almost every page |
+| `api/client.ts` | One function per server address, for example `api.resources.get(id)` calls `GET /api/resources/:id`. Checks text lengths before sending. | `types.ts` for data shapes | Calls `http.ts` |
+| `api/auth.ts` | Login, signup, verify code, forgot and reset password, plus email and password checks. | | Calls `http.ts` (`/api/auth/...`) |
+| `api/http.ts` | Sends every request with the login cookie, turns server errors into readable messages, and fires "signed out" on a 401. | The browser's `fetch` | The server |
+| `api/types.ts` | Describes the shape of the server's data (`Resource`, `Thread`, `Me`...). No code runs from it. | TypeScript only | Used by the api files and pages |
+| `lib/utils.ts` | Small helpers: "2 days ago", XP level, class names, who may open which page. | | Used everywhere |
+| `index.css` | Colors for light and dark mode, fonts, focus ring. | Tailwind | Styles every page |
+
+**How one page works (the same pattern everywhere)**
+
+```text
+1. The page asks for data:      useQuery(['resources', filters], api.resources.list)
+2. While waiting it shows:      a grey skeleton
+3. When data arrives it shows:  the list (or an error box, or "nothing yet")
+4. The student clicks a button: useMutation(api.resources.rate)
+5. After success:               a toast, then invalidate the cache so the list reloads by itself
+```
+
+**Communication with the server, in short**
+- The frontend sends HTTP requests with JSON to `/api/...`. The server answers with JSON.
+- The login cookie goes with every request on its own (`credentials: 'include'`). JavaScript never sees it.
+- Errors come back as `{ error: { code, message } }`. `http.ts` turns them into a message the page shows.
+- In development, Vite forwards `/api` from port 5173 to the server on port 4000.
+- There is no live connection: the app asks again every 15 seconds (notifications) and 20 seconds (XP).
+
+---
+
 ## 4. How the app starts
 
 ```text
