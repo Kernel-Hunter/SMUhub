@@ -1,17 +1,20 @@
 /**
- * TypeScript shapes of the data the server sends back (users, files, threads, events, rentals...).
+ * TypeScript shapes ("types") of the data the server sends back: users, files, threads, events, rentals...
  *
  * Where it fits: main.tsx -> providers -> App routes -> Shell -> pages -> api client -> server.
- * client.ts uses these as the return types of its methods, and pages and components use them for props.
+ * client.ts uses these as the return types of its methods. Pages and components use them for their props
+ * (the inputs a parent component passes to a child component).
  * Types exist only while compiling: this file produces no JavaScript at all. If the server changes a
  * field, updating it here makes TypeScript point at every place in the UI that must change too.
  *
  * Dates are numbers: milliseconds since 1 January 1970 (what Date.now() returns), easy to compare and sort.
- * Fields named "mine", "iVoted", "iGo" are computed by the server for the student making the request.
+ * Fields like "mine", "iVoted", "iDownloaded", "iGo" and "isMe" are computed by the server for the student
+ * who makes the request, so two students can get different values for the same item.
+ * A "?" after a field name means the field may be missing.
  */
-// Domain types shared by the client and (later) the REST API contract.
+// The types below describe the app's data (its "domain"): what the client expects from the REST API.
 
-/** What anyone may see about a person. Never contains the email address. */
+/** What anyone may see about a person. It never contains the email address. */
 export type PublicUser = {
   /** Database id, used in profile links (/u/:id). */
   id: string
@@ -31,7 +34,10 @@ export type Me = PublicUser & {
   bio: string
   /** Account creation time. */
   joinedAt: number
-  /** Permissions: alumni cannot use Rentals or post to Campus Voice; admins can delete other people's posts. */
+  /**
+   * What the person is allowed to do. One of three exact strings (a "union" type: any other value is refused).
+   * Alumni cannot use Rentals or post to Campus Voice; admins can delete other people's posts.
+   */
   role: 'student' | 'alumni' | 'admin'
   /** Total XP ever earned. */
   xp: number
@@ -45,11 +51,13 @@ export type Me = PublicUser & {
   courses: string[]
 }
 
-// Fields of Course:
+// Fields of Course (from GET /api/courses):
 // - code: course code, e.g. "CS101". name: full title. dept: department, used for the colour dot.
-// - resources: files shared for it. questions: Q&A questions about it.
-// - open, events and students: explained in the line below.
-/** From GET /api/courses: open = unanswered questions, events = still on the calendar, students = have it in their courses. */
+// - resources: how many files were shared for it. questions: how many Q&A questions are about it.
+// - open: how many of those questions have no accepted answer yet.
+// - events: how many of its events are still on the calendar.
+// - students: how many students have it in their course list.
+/** One course with its live counts. */
 export type Course = { code: string; name: string; dept: string; resources: number; questions: number; open: number; events: number; students: number }
 
 /** The kinds of study file a student can share. A union of strings: TypeScript refuses any other value. */
@@ -69,11 +77,11 @@ export type Resource = {
   kind: ResourceKind
   /** First or second semester. */
   semester: 'S1' | 'S2'
-  /** e.g. "2026/27". */
+  /** School year, e.g. "2026/27". */
   academicYear: string
   /** Original file name, shown on the download button. */
   fileName: string
-  /** Size in bytes (formatted with formatSize). */
+  /** Size in bytes (shown in KB or MB with formatSize). */
   fileSize: number
   /** File extension, e.g. "pdf". */
   ext: string
@@ -114,7 +122,7 @@ export type Thread = {
   courseCode?: string
   /** Voice posts only: the topic. */
   category?: VoiceCategory
-  /** Who wrote it. */
+  /** Who wrote it, or null when the post is anonymous. */
   author: PublicUser | null // null = anonymous
   /** True when the signed-in student wrote it (even if it is anonymous to others). */
   mine: boolean
@@ -126,7 +134,7 @@ export type Thread = {
   iVoted: boolean
   /** Number of replies. */
   replyCount: number
-  /** Questions: true once an answer is accepted. */
+  /** Questions only: true once an answer is accepted. */
   solved: boolean
 }
 
@@ -208,7 +216,7 @@ export type RentalItem = {
   title: string
   /** Its category (used for the filter tabs). */
   category: RentalCategory
-  /** Price for one day. */
+  /** Price for one day, in TND (Tunisian dinar). */
   pricePerDay: number // TND
   /** Money paid up front and returned with the item (TND). */
   deposit: number
@@ -245,35 +253,46 @@ export type RentalRequest = {
   note: string
   /** Where the request stands: waiting, accepted, declined, or item given back. */
   status: 'pending' | 'accepted' | 'declined' | 'returned'
-  /** How to reach the owner (phone, Instagram...). Kept private until the owner says yes. */
+  /** How to reach the owner (phone, Instagram...). The server only sends it to the renter once the owner says yes. */
   contact?: string // revealed to renter only once accepted
 }
 
-// Fields of XpRow: id (database id), points (XP won, or negative for a penalty), kind (why, see XpKind),
-// label (text shown in the history, e.g. the file title) and at (when it happened).
+// Fields of XpRow:
+// - id: database id. points: XP won, or a negative number for a penalty. kind: the reason (see XpKind).
+// - label: text shown in the history, e.g. the file title. at: when it happened.
 /** One line of a student's XP history (GET /api/me/xp). */
 export type XpRow = { id: string; points: number; kind: XpKind; label: string; at: number }
-/** Every reason XP can change. XP only comes from other students' actions, never from your own. "removal_penalty" takes XP back when a post is removed. */
+/**
+ * Every reason XP can change. XP only comes from other students' actions, never from your own.
+ * "removal_penalty" takes XP back when a post is removed. The leading "|" only lets the list start on a new line.
+ */
 export type XpKind =
   | 'resource_verified' | 'resource_helpful' | 'answer_accepted' | 'answer_upvoted'
   | 'question_upvoted' | 'voice_upvoted' | 'removal_penalty'
 
-/** An in-app notification (GET /api/notifications). Never carries who caused it. */
-// The list of reasons a notification can be sent (a new answer, a rental reply, an announcement...).
+/** Why an in-app notification was sent (GET /api/notifications). A notification never says who caused it. */
+// The reasons: a new answer, a reply on Campus Voice, an accepted answer, a file rated helpful or verified,
+// a rental request, accepted or declined, and a new announcement.
 export type NotificationKind =
   | 'answer' | 'voice_reply' | 'answer_accepted' | 'resource_helpful' | 'resource_verified'
   | 'rental_request' | 'rental_accepted' | 'rental_declined' | 'announcement'
-// Fields of AppNotification: id, kind (the reason above, picks the icon), title (main line), body (optional
-// second line), link (page to open on click), read (false = counts in the badge) and createdAt.
+// Fields of AppNotification:
+// - id: database id. kind: the reason above, which also picks the icon.
+// - title: the main line. body: an optional second line. link: the page to open on click.
+// - read: false means it still counts in the red badge. createdAt: when it was sent.
 /** One notification in the bell menu. Named AppNotification because "Notification" is a built-in browser type. */
 export type AppNotification = { id: string; kind: NotificationKind; title: string; body?: string; link: string; read: boolean; createdAt: number }
 
-// Fields of LeaderRow: user (who), xp (points for the chosen period), rank (position, 1 = first),
-// uploads (files shared) and isMe (true for the signed-in student, so their row is highlighted).
+// Fields of LeaderRow:
+// - user: who. xp: points for the chosen period (this week or all time). rank: position, 1 = first.
+// - uploads: files shared. isMe: true for the signed-in student, so their row is highlighted.
 /** One row of the leaderboard. */
 export type LeaderRow = { user: PublicUser; xp: number; rank: number; uploads: number; isMe: boolean }
 
-/** The filters of the resource list. Every field is optional; '' means "no filter" (the "All" option of a select). */
+/**
+ * The filters of the resource list. Every field is optional.
+ * '' (empty string) means "no filter": it is the value of the "All" option in a drop-down.
+ */
 export type ResourceQuery = {
   /** Search text. */
   q?: string

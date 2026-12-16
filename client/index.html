@@ -2,24 +2,46 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!--
+      The only HTML page of the app. The browser loads it first; then src/main.tsx (the script at the bottom)
+      draws the whole React app inside <div id="root">. React Router changes the screen without loading a new page.
+    -->
+    <!-- Makes the page fit the phone screen width instead of showing a zoomed-out desktop page. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Colour of the browser bar on phones. The script below switches it to the dark colour in dark mode. -->
     <meta name="theme-color" content="#f6f8fa" />
+    <!-- Short text that search engines and link previews show. "&amp;" is how HTML writes "&". -->
     <meta name="description" content="SMUhub, the private home of SMU students: course files, Q&amp;A, Campus Voice, events and rentals." />
+    <!-- Tab icons in two sizes (the browser picks the best one), plus the icon used on iPhone home screens. -->
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Text of the browser tab. -->
     <title>SMUhub</title>
+    <!--
+      Small script that runs before the page is drawn, so a dark-mode user never sees a white flash.
+      It is plain JavaScript here, not React, because React loads later.
+    -->
     <script>
+      // try/catch: if localStorage is blocked (some private modes), just keep the light theme.
       try {
+        // t = the saved theme ('light', 'dark' or 'system'), d = the <html> element, m = the theme-color meta tag.
         var t = localStorage.getItem('smuhub.theme'), d = document.documentElement, m = document.querySelector('meta[name=theme-color]');
+        // Add the "dark" class to <html> when the student chose dark, or chose "system" (or nothing yet)
+        // and the operating system is in dark mode. Tailwind's dark: styles depend on that class.
         if (t === 'dark' || ((!t || t === 'system') && matchMedia('(prefers-color-scheme: dark)').matches)) d.classList.add('dark');
+        // sync sets the browser bar colour: dark grey when <html> has the "dark" class, light grey otherwise.
         var sync = function () { m.content = d.classList.contains('dark') ? '#10161d' : '#f6f8fa'; };
+        // Run sync now, then again every time the class of <html> changes (the app toggles it when the theme changes).
+        // A MutationObserver is a browser tool that calls a function when an element changes.
         sync(); new MutationObserver(sync).observe(d, { attributes: true, attributeFilter: ['class'] });
       } catch (e) {}
     </script>
   </head>
   <body>
+    <!-- Empty box that React fills with the app (see createRoot in src/main.tsx). -->
     <div id="root"></div>
+    <!-- Loads the app. type="module" lets the browser use import/export; Vite serves and bundles this file. -->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

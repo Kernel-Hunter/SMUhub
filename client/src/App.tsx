@@ -1,30 +1,33 @@
 /**
- * Root component: decides which screen the visitor sees and maps every URL to a page.
+ * Root component of the app. It decides which screen the visitor sees, and it links every URL to a page.
  *
  * Where it fits: main.tsx -> providers -> App (this file) -> Shell -> pages -> api client -> server.
- * - Signed out: only the sign-in pages (login, signup, verify, forgot) exist. Any other URL goes to /login.
- * - Signed in: every page is wrapped in Shell (sidebar, header, search) and loaded on demand.
- * Used only by main.tsx.
+ * - Signed out: only the four sign-in pages exist (login, signup, verify, forgot). Any other URL sends you to /login.
+ * - Signed in: every page sits inside Shell (sidebar, top bar, search) and is downloaded only when first opened.
+ * Only main.tsx uses this file.
  */
-// lazy + Suspense split each page into its own JS file, downloaded the first time it is visited.
+// React tools. lazy() loads a component from its own JS file the first time it is needed.
+// Suspense shows a placeholder while that file downloads. ReactNode is the type of "anything React can show".
 import { lazy, Suspense, type ReactNode } from 'react'
-// react-router pieces: Routes/Route map URLs to components, Navigate redirects, useLocation reads the current URL.
+// React Router pieces. Routes + Route: a list of "URL -> component" rules. Navigate: sends the browser to another URL.
+// Link: a link that changes page without reloading. useLocation: reads the current URL.
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-// Who is signed in, and whether we are still checking.
+// useAuth is a hook (a function that reads shared React data). It tells us who is signed in and if we are still checking.
 import { useAuth } from '@/auth/AuthContext'
-// The frame around every signed-in page (sidebar, top bar, command palette).
+// The frame around every signed-in page (sidebar, top bar, search palette).
 import Shell from '@/components/Shell'
-// Sign-in pages are imported normally (not lazy): they are the first thing a new visitor needs.
+// Sign-in pages use a normal import, not lazy(): a new visitor needs them first, so they come in the main file.
 import Login from '@/pages/Login'
 import Signup from '@/pages/Signup'
 import Verify from '@/pages/Verify'
 import Forgot from '@/pages/Forgot'
-// Shared UI: Empty shows a message box, Skeleton shows grey loading placeholders.
+// Shared UI pieces. Empty: a box with a title, a hint and a button. Skeleton: grey bars shown while loading.
 import { Empty, Skeleton } from '@/components/ui'
-// Tells whether a role (alumni) may open a given page.
+// blockedFor(role, path) says if a role (alumni) is not allowed on a page.
 import { blockedFor } from '@/lib/utils'
 
-// Signed-in pages, each loaded only when first opened. This keeps the first download small and the login page fast.
+// Signed-in pages. Each one is a separate JS file, downloaded the first time the student opens it.
+// This keeps the first download small, so the login page appears fast.
 const Home = lazy(() => import('@/pages/Home'))
 const Resources = lazy(() => import('@/pages/Resources'))
 const ResourceDetail = lazy(() => import('@/pages/ResourceDetail'))
@@ -40,82 +43,94 @@ const Settings = lazy(() => import('@/pages/Settings'))
 const Courses = lazy(() => import('@/pages/Courses'))
 const Course = lazy(() => import('@/pages/Course'))
 
-// Shape of the router "state" we attach when redirecting to /login: the page the student wanted.
+// The router lets us attach hidden data ("state") to a redirect. Here it holds the page the student wanted.
+// It can be null when the student opened /login directly.
 type FromState = { from?: string } | null
 
-/** Signed out on a protected page: go to /login and remember where the student wanted to go. */
+/** Used when a signed-out visitor opens a protected page: go to /login and remember where they wanted to go. */
 function ToLogin() {
-  // Current path and query string, e.g. "/resources?course=CS101".
+  // The current path and query string, for example "/resources?course=CS101".
   const { pathname, search } = useLocation()
-  // replace: the protected URL is replaced in history, so Back does not bounce the student into a loop.
+  // Redirect to /login and pass the wanted URL in the router state.
+  // replace: the protected URL is replaced in the browser history, so the Back button does not bounce
+  // the student back to it and into the redirect again (a loop).
   return <Navigate to="/login" replace state={{ from: pathname + search }} />
 }
 
-/** Signed in on /login: go back to the page that asked for a login, or home. */
+/** Used when a signed-in student is on /login: send them to the page that asked for a login, or to home. */
 function FromLogin() {
-  // The page saved by ToLogin, if any.
+  // Read the page that ToLogin saved, if there is one. "?." gives undefined when the state is null.
   const from = (useLocation().state as FromState)?.from
-  // Only accept a local path. "//evil.com" would be read as another website (open redirect), so it is refused.
+  // Only accept a path inside this site. It must start with "/" but not with "//", because the browser reads
+  // "//evil.com" as another website (an "open redirect" attack). "/login" is refused too, to avoid a loop.
+  // Anything else falls back to "/" (home).
   const safe = from && from.startsWith('/') && !from.startsWith('//') && from !== '/login' ? from : '/'
+  // Go there, replacing /login in the history.
   return <Navigate to={safe} replace />
 }
 
-/** Chooses between the loading screen, the error screen, the signed-out routes and the signed-in routes. */
+/** Picks one of four screens: loading, error, signed-out pages, or the signed-in app. */
 export default function App() {
-  // me: the profile (null when signed out). loading: still asking the server. profileFailed + retry: error screen.
+  // me: the student's profile, or null when signed out. loading: we are still asking the server.
+  // profileFailed: signed in but the profile did not load. retry: function that asks for the profile again.
   const { me, loading, profileFailed, retry } = useAuth()
-  // Wait for GET /api/auth/me before choosing a screen, so the Login page never flashes for signed-in students.
+  // 1. Still checking the session (GET /api/auth/me): show 3 grey loading rows in a centred column.
+  // We wait before choosing a screen, so a signed-in student never sees the Login page flash for a moment.
   if (loading) return <div className="mx-auto max-w-3xl p-10"><Skeleton rows={3} /></div>
-  // Signed in, but GET /api/me failed (server restarting): offer a retry instead of showing the sign-in page.
+  // 2. Signed in, but GET /api/me failed (for example the server is restarting). Show a message box with a
+  // "Try again" button that calls retry, instead of wrongly showing the sign-in page.
   if (profileFailed) return <div className="mx-auto max-w-md p-10"><Empty title="Could not load your profile" hint="The server did not answer. Check your connection and try again." action={<button type="button" className="btn btn-primary" onClick={retry}>Try again</button>} /></div>
-  // Signed out: only the four public pages exist.
+  // 3. Signed out: only the four public pages exist.
   if (!me) {
     return (
       <Routes>
-        {/* Public pages for signing in, creating an account, entering the email code and resetting a password. */}
+        {/* Public pages: sign in, create an account, enter the email code, reset a password. */}
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/verify" element={<Verify />} />
         <Route path="/forgot" element={<Forgot />} />
-        {/* Any other URL needs an account: send the visitor to /login and remember the URL. */}
+        {/* "*" matches any other URL. It needs an account, so send the visitor to /login and remember the URL. */}
         <Route path="*" element={<ToLogin />} />
       </Routes>
     )
   }
-  // Signed in: the full app inside the Shell frame.
+  // 4. Signed in: the full app inside the Shell frame. The matching page is passed to Shell as its children.
   return (
     <Shell>
-      {/* While a lazy page file downloads, show grey placeholder rows instead of a blank area. */}
+      {/* While a lazy page file downloads, show 4 grey placeholder rows instead of an empty area. */}
       <Suspense fallback={<Skeleton rows={4} />}>
         <Routes>
-          {/* Already signed in but on /login (for example after logging in): send them on. */}
+          {/* Already signed in but on /login (for example just after logging in): send them on with FromLogin. */}
           <Route path="/login" element={<FromLogin />} />
-          {/* Dashboard. */}
+          {/* Home page (dashboard). */}
           <Route path="/" element={<Home />} />
-          {/* Shared study files: list, upload form, one file. "/new" is listed before ":id" for readability; the router ranks static paths first anyway. */}
+          {/* Shared study files: the list, the upload form, and one file. ":id" is a URL parameter (any value).
+              "/new" is written before ":id" for readability; the router already prefers fixed paths over parameters. */}
           <Route path="/resources" element={<Resources />} />
           <Route path="/resources/new" element={<Upload />} />
           <Route path="/resources/:id" element={<ResourceDetail />} />
-          {/* Q&A: the same three pages as Campus Voice, told apart by the "kind" prop. */}
+          {/* Q&A. It uses the same three page components as Campus Voice. The "kind" prop (a value passed into a
+              component) tells them which one to show. */}
           <Route path="/qa" element={<Threads kind="question" />} />
           <Route path="/qa/new" element={<Compose kind="question" />} />
           <Route path="/qa/:id" element={<ThreadDetail kind="question" />} />
-          {/* Campus Voice: feedback to the school. Alumni can read it but not post, so /voice/new is guarded. */}
+          {/* Campus Voice: feedback to the school. Alumni can read it but not post, so only /voice/new is wrapped
+              in StudentsOnly (defined at the bottom of this file). */}
           <Route path="/voice" element={<Threads kind="voice" />} />
           <Route path="/voice/new" element={<StudentsOnly path="/voice/new"><Compose kind="voice" /></StudentsOnly>} />
           <Route path="/voice/:id" element={<ThreadDetail kind="voice" />} />
-          {/* Course catalogue and one course page, found by its code (e.g. CS101). */}
+          {/* Course list, and one course page found by its code in the URL (for example /courses/CS101). */}
           <Route path="/courses" element={<Courses />} />
           <Route path="/courses/:code" element={<Course />} />
           {/* Calendar of events, deadlines and club meetings. */}
           <Route path="/events" element={<Events />} />
-          {/* Lending and borrowing gear: current students only. */}
+          {/* Lending and borrowing gear: current students only, so it is wrapped in StudentsOnly. */}
           <Route path="/rentals" element={<StudentsOnly path="/rentals"><Rentals /></StudentsOnly>} />
-          {/* XP ranking, public profiles and account settings. */}
+          {/* XP ranking, a student's public profile (by user id), and account settings. */}
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/u/:id" element={<Profile />} />
           <Route path="/settings" element={<Settings />} />
-          {/* Unknown URL: go home instead of showing a blank page. */}
+          {/* Unknown URL: go home (replacing the bad URL in history) instead of showing a blank page. */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
@@ -123,14 +138,20 @@ export default function App() {
   )
 }
 
-/** Pages alumni cannot use (lib/utils ALUMNI_BLOCKED). A direct visit explains why instead of showing the server's 403. */
+/**
+ * Guard for pages alumni cannot use (the list is ALUMNI_BLOCKED in lib/utils.ts).
+ * If an alumnus opens one directly, they get a clear explanation instead of the server's 403 ("forbidden") error.
+ * children is the real page to show when the student is allowed.
+ */
 function StudentsOnly({ path, children }: { path: string; children: ReactNode }) {
+  // The signed-in profile. "me?.role" is undefined if there is no profile, which blockedFor treats as allowed.
   const { me } = useAuth()
   // Not blocked for this role: show the real page.
   if (!blockedFor(me?.role, path)) return children
-  // Blocked: pick the message for Campus Voice or for Rentals.
+  // Blocked: true for the Campus Voice page, false for Rentals. It picks the right texts below.
   const voice = path.startsWith('/voice')
-  // A friendly explanation and a button to a page they can use. The server also refuses these requests.
+  // A message box with a title, a hint and a button to a page they can use (Campus Voice to read it, or home).
+  // This is only for a nicer screen: the server also refuses these requests for alumni.
   return <Empty title={voice ? 'Campus Voice is read-only for alumni' : 'Rentals are for current students'}
     hint={voice ? 'You can read every post. Only current students can post, reply or vote.' : 'Lending and borrowing is limited to students on campus this year.'}
     action={<Link to={voice ? '/voice' : '/'} className="btn btn-secondary">{voice ? 'Read Campus Voice' : 'Back to home'}</Link>} />
