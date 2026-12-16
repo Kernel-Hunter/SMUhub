@@ -1,6 +1,6 @@
 # SMUhub frontend guide
 
-A short guide to the frontend (`client/`): what we used, why, how the code is organised, and how to answer questions about it. Read it once from top to bottom. Every file in `client/src` starts with a comment that explains it, so open the file when you need more detail. The server side is in [CODE_GUIDE.md](CODE_GUIDE.md).
+A short guide to the frontend (`client/`): what we used, why, how the code is organised, and how to answer questions about it. Read it once from top to bottom. Every file in `client/` starts with a header comment that explains it, and every line has a short comment above it saying what it does and why. When someone asks about a line, read the comment just above it. The server side is in [CODE_GUIDE.md](CODE_GUIDE.md).
 
 ---
 
@@ -164,16 +164,62 @@ These guards only make the interface nicer. **The server checks every rule again
 
 ---
 
-## 7. Running it
+## 7. Running it from VS Code
 
-| What | Command |
+The frontend is the `client/` folder. The backend (the API) is the `server/` folder. You run both at the same time, each in its own terminal.
+
+**Once, before the first run**
+1. Install [Node.js](https://nodejs.org) 20 or newer, and MongoDB Community Server (it runs the database on `localhost:27017`).
+2. In VS Code: **File > Open Folder** and pick the `SMUhub` folder (the one that holds `client/` and `server/`).
+3. Open a terminal: **Terminal > New Terminal** (or Ctrl + \`).
+4. Set up the backend:
+   ```bash
+   cd server
+   npm install
+   cp .env.example .env
+   ```
+   (On Windows PowerShell, use `copy .env.example .env` instead of `cp`.)
+   Open `server/.env` and fill in `MONGODB_URI` (for example `mongodb://localhost:27017/SMUhub`), `JWT_SECRET` (any long random text) and `SEED_PASSWORD` (the password of the test students). Then create the test data:
+   ```bash
+   npm run seed
+   ```
+5. Set up the frontend. Open a second terminal with the **+** button in the terminal panel:
+   ```bash
+   cd client
+   npx pnpm install
+   ```
+
+**Every time**
+1. Terminal 1, the backend:
+   ```bash
+   cd server
+   npm run dev
+   ```
+   Wait for `SMUhub API listening on http://localhost:4000`.
+2. Terminal 2, the frontend:
+   ```bash
+   cd client
+   npx pnpm dev
+   ```
+   Then open `http://localhost:5173` in the browser (Ctrl + click the link in the terminal).
+3. Sign in with a test student from the README, using your `SEED_PASSWORD`.
+4. To stop either one, click its terminal and press Ctrl + C.
+
+Tip: the **split terminal** button (two rectangles) in the terminal panel shows both terminals side by side.
+
+**If something goes wrong**
+
+| Problem | Fix |
 | --- | --- |
-| Install | `cd client && pnpm install` |
-| Start (start the API first with `npm run dev` in `server/`) | `cd client && pnpm dev`, then open `http://localhost:5173` |
-| Type check | `cd client && pnpm typecheck` |
-| Production build | `npm run build:client` from the repository root |
+| `Cannot reach the server` on the login page | The backend is not running. Start terminal 1. |
+| `could not start on port 4000` | Another backend is already running. Close the other terminal, or stop it with Ctrl + C. |
+| Backend says it cannot connect to MongoDB | Start MongoDB (on Mac: `brew services start mongodb-community`; on Windows it runs as a service) and check `MONGODB_URI`. |
+| `pnpm: command not found` | Use `npx pnpm ...` as written above, or install it once with `npm install -g pnpm`. |
+| Port 5173 is busy | Vite picks the next free port and prints it. Open that address instead. |
 
-In development, Vite forwards every `/api` call to the server on port 4000, so the browser sees one site and the cookie works normally. In production, the Express server serves the built files from `client/dist` itself, so the app and the API share one address.
+**Other commands** (inside `client/`): `npx pnpm typecheck` checks the types. From the repository root, `npm run build:client` makes the production build.
+
+In development, Vite forwards every `/api` call from port 5173 to the backend on port 4000, so the browser sees one site and the login cookie works normally. In production, the Express server serves the built files from `client/dist` itself, so the app and the API share one address.
 
 ---
 
