@@ -2,6 +2,31 @@
 
 The private home of SMU students: a shared resource library, peer Q&A, an anonymous-capable Campus Voice, events, student rentals, and a leaderboard that rewards people who help others.
 
+## About the project
+
+SMUhub is a web platform for students of South Mediterranean University (MedTech, MSB and SMU). Only students with an SMU email can sign up. Once inside, they can:
+
+- share notes, past exams and slides, and rate the files that helped them;
+- ask questions about any course and answer each other;
+- give feedback on courses and campus life in Campus Voice, with or without their name;
+- follow deadlines, exams and club events, and post announcements;
+- lend and borrow things like calculators, lab coats and books;
+- earn XP when classmates find their help useful, and see it on a leaderboard.
+
+The frontend is a React app (`client/`) and the backend is an Express API with a MongoDB database (`server/`).
+
+## Team
+
+CS324 Web Application Development, Group 5, South Mediterranean University.
+Professor: Bochra Khiari.
+
+| Member |
+| --- |
+| Karim Masmoudi |
+| Nour Ghouila |
+| Sahar Abene |
+| Yassine Friaa |
+
 One repository, two apps:
 
 | Folder | What it is | Stack |
