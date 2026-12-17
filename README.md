@@ -2,6 +2,14 @@
 
 The private home of SMU students: a shared resource library, peer Q&A, an anonymous-capable Campus Voice, events, student rentals, and a leaderboard that rewards people who help others.
 
+## Demo
+
+<a href="https://drive.google.com/file/d/1m8DqbVuxO34wYudcU2lI802v_H_1GxmP/view?usp=sharing">
+  <img src="docs/demo-preview.png" alt="SMUhub demo" width="100%">
+</a>
+
+Click the screenshot to watch the 1-minute demo on Google Drive. It goes through signing in, the course library, Q&A, rentals, the leaderboard and dark mode.
+
 ## About the project
 
 SMUhub is a web platform for students of South Mediterranean University (MedTech, MSB and SMU). Only students with an SMU email can sign up. Once inside, they can:
